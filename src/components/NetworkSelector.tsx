@@ -13,29 +13,28 @@ const SUPPORTED_NETWORKS = [
 
     // Testnets (Sepolia & L2s)
     { id: "11155111", name: "Sepolia", group: "testnet", color: "from-indigo-500/20 to-purple-500/20", textColor: "text-indigo-200" },
-    { id: "84532", name: "Base Sepolia", group: "testnet", color: "from-blue-500/20 to-cyan-500/20", textColor: "text-cyan-200" },
-    { id: "421614", name: "Arbitrum Sepolia", group: "testnet", color: "from-blue-800/20 to-indigo-800/20", textColor: "text-blue-200" },
-    { id: "11155420", name: "OP Sepolia", group: "testnet", color: "from-red-600/20 to-red-400/20", textColor: "text-red-200" },
-    { id: "1301", name: "Unichain Sepolia", group: "testnet", color: "from-pink-500/20 to-rose-500/20", textColor: "text-pink-200" },
-    { id: "763373", name: "Ink Sepolia", group: "testnet", color: "from-purple-600/20 to-violet-600/20", textColor: "text-purple-200" },
-    { id: "1946", name: "Soneium Minato", group: "testnet", color: "from-blue-400/20 to-teal-400/20", textColor: "text-teal-200" },
-    { id: "43113", name: "Avalanche Fuji", group: "testnet", color: "from-red-500/20 to-orange-500/20", textColor: "text-red-200" },
-    { id: "4801", name: "World Chain Sepolia", group: "testnet", color: "from-green-500/20 to-emerald-500/20", textColor: "text-green-200" },
-    { id: "919", name: "Mode Sepolia", group: "testnet", color: "from-yellow-500/20 to-amber-500/20", textColor: "text-yellow-200" },
-    { id: "999999999", name: "Zora Sepolia", group: "testnet", color: "from-sky-500/20 to-cyan-500/20", textColor: "text-sky-200" },
-    { id: "4202", name: "Lisk Sepolia", group: "testnet", color: "from-blue-300/20 to-blue-200/20", textColor: "text-blue-200" },
-    { id: "1740", name: "Metal L2 Testnet", group: "testnet", color: "from-zinc-500/20 to-gray-500/20", textColor: "text-zinc-200" },
-    { id: "4460", name: "Orderly Sepolia", group: "testnet", color: "from-violet-500/20 to-purple-500/20", textColor: "text-violet-200" },
-    { id: "9899", name: "Arena Z Sepolia", group: "testnet", color: "from-orange-600/20 to-red-600/20", textColor: "text-orange-200" },
-    { id: "11011", name: "Shape Sepolia", group: "testnet", color: "from-pink-600/20 to-purple-600/20", textColor: "text-pink-200" },
-    { id: "28882", name: "Boba Sepolia", group: "testnet", color: "from-green-400/20 to-teal-400/20", textColor: "text-green-200" },
-    { id: "59141", name: "Linea Sepolia", group: "testnet", color: "from-neutral-200/20 to-white/20", textColor: "text-white" },
-    { id: "11142220", name: "Celo Sepolia", group: "testnet", color: "from-lime-400/20 to-green-400/20", textColor: "text-lime-200" },
-    { id: "20241133", name: "Swan Proxima", group: "testnet", color: "from-blue-700/20 to-indigo-700/20", textColor: "text-blue-200" },
-    { id: "28122024", name: "Ancient 8 Testnet", group: "testnet", color: "from-orange-400/20 to-yellow-400/20", textColor: "text-orange-200" },
-    { id: "111557560", name: "Cyber Testnet", group: "testnet", color: "from-cyan-400/20 to-blue-400/20", textColor: "text-cyan-200" },
-    { id: "53302", name: "Superseed Sepolia", group: "testnet", color: "from-fuchsia-500/20 to-pink-500/20", textColor: "text-fuchsia-200" }
+    { id: "84532", name: "Base Sepolia", group: "testnet", color: "from-blue-500/20 to-cyan-500/20", textColor: "text-cyan-200" }
 ];
+
+const EthLogo = ({ className }: { className?: string }) => (
+    <svg viewBox="0 0 32 32" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="16" cy="16" r="16" className="fill-slate-200 dark:fill-[#627EEA]" />
+        <path d="M16.498 4v8.87l7.497 3.35z" fill="#C0CBF6" fillOpacity=".536"/>
+        <path d="M16.498 4L9 16.22l7.498-3.35z" fill="#C0CBF6" fillOpacity=".45"/>
+        <path d="M16.498 21.968v6.027L24 17.316z" fill="#C0CBF6" fillOpacity=".45"/>
+        <path d="M16.498 27.995v-6.028L9 17.316z" fill="#C0CBF6" fillOpacity=".536"/>
+        <path d="M16.498 20.573l7.497-4.353-7.497-3.348z" fill="#FEFEFE"/>
+        <path d="M9 16.22l7.498 4.353v-7.701z" fill="#FEFEFE"/>
+    </svg>
+);
+
+const BaseLogo = ({ className }: { className?: string }) => (
+    <svg viewBox="0 0 32 32" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="16" cy="16" r="16" fill="#0052FF"/>
+        <path fillRule="evenodd" clipRule="evenodd" d="M21.5 16C21.5 19.0376 19.0376 21.5 16 21.5C12.9624 21.5 10.5 19.0376 10.5 16C10.5 12.9624 12.9624 10.5 16 10.5C19.0376 10.5 21.5 12.9624 21.5 16ZM24.5 16C24.5 20.6944 20.6944 24.5 16 24.5C11.3056 24.5 7.5 20.6944 7.5 16C7.5 11.3056 11.3056 7.5 16 7.5C20.6944 7.5 24.5 11.3056 24.5 16Z" fill="white"/>
+        <rect x="20" y="8" width="5" height="5" fill="white" />
+    </svg>
+);
 
 export default function NetworkSelector() {
     const { chainId, switchNetwork, isConnected } = useWallet();
@@ -43,11 +42,16 @@ export default function NetworkSelector() {
     const [searchQuery, setSearchQuery] = useState("");
     const searchInputRef = useRef<HTMLInputElement>(null);
 
+    const getNetworkLogo = (id: string) => {
+        if (id === "1" || id === "11155111") return <EthLogo className="w-full h-full" />;
+        if (id === "8453" || id === "84532") return <BaseLogo className="w-full h-full" />;
+        return <div className="w-full h-full rounded-full bg-zinc-800" />;
+    };
+
     const activeNetwork = SUPPORTED_NETWORKS.find(n => n.id === chainId) || { 
         id: "unknown",
         name: "Unknown Network", 
         group: "unknown",
-        color: "from-gray-700/20 to-gray-600/20",
         textColor: "text-zinc-500"
     };
 
@@ -96,7 +100,9 @@ export default function NetworkSelector() {
                 onClick={() => { setIsOpen(!isOpen); if (!isOpen) setTimeout(() => searchInputRef.current?.focus(), 100); }}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 hover:border-zinc-700 transition-all text-xs font-medium text-zinc-300 hover:text-white group"
             >
-                <div className={`w-4 h-4 rounded-full bg-gradient-to-br ${activeNetwork.color}`} />
+                <div className="w-4 h-4 shrink-0">
+                    {getNetworkLogo(activeNetwork.id)}
+                </div>
                 <span>{activeNetwork.name}</span>
                 <span className={`transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}>▼</span>
             </button>
@@ -144,10 +150,6 @@ export default function NetworkSelector() {
                                     <div className="text-center py-8 text-zinc-500 text-sm">No networks found</div>
                                 ) : (
                                     <div className="space-y-6">
-                                        {/* Group by Mainnet/Testnet only if search is empty to keep structure, 
-                                            or just show flat list layout if searching involves mixed results. 
-                                            Let's stick to simple filtered grid. */}
-                                        
                                         <div className="grid grid-cols-2 gap-2">
                                             {filteredNetworks.map(network => (
                                                 <button
@@ -160,7 +162,9 @@ export default function NetworkSelector() {
                                                             : "bg-transparent border-transparent hover:bg-zinc-900 hover:border-zinc-800"}
                                                     `}
                                                 >
-                                                    <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${network.color} shrink-0`} />
+                                                    <div className="w-8 h-8 shrink-0">
+                                                        {getNetworkLogo(network.id)}
+                                                    </div>
                                                     <div className="min-w-0">
                                                         <p className={`font-bold text-xs truncate ${network.textColor}`}>{network.name}</p>
                                                         {network.group === "testnet" && <p className="text-[9px] text-zinc-600 font-mono uppercase">Testnet</p>}

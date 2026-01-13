@@ -1,13 +1,6 @@
 
 import mongoose from 'mongoose';
 
-const MONGODB_URI = process.env.MONGODB_URI;
-
-if (!MONGODB_URI) {
-    // Warn in dev, throw in prod ideally. But for now we just log.
-    console.warn('Please define the MONGODB_URI environment variable inside .env.local');
-}
-
 /**
  * Global is used here to maintain a cached connection across hot reloads
  * in development. This prevents connections growing exponentially
@@ -20,7 +13,17 @@ if (!cached) {
 }
 
 async function dbConnect() {
-    if (!MONGODB_URI) return null;
+    const MONGODB_URI = process.env.MONGODB_URI;
+
+    if (!MONGODB_URI) {
+        if (process.env.NODE_ENV === 'production') {
+            // In production build phase, this might be triggered by Next.js evaluation.
+            // We return null instead of throwing or logging error that stops build.
+            return null;
+        }
+        console.warn('Please define the MONGODB_URI environment variable inside .env.local');
+        return null;
+    }
 
     if (cached.conn) {
         return cached.conn;
@@ -49,8 +52,8 @@ const UserSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now }
 });
 
-// Microsite Schema
-const MicrositeSchema = new mongoose.Schema({
+// Task Schema (formerly Microsite)
+const TaskSchema = new mongoose.Schema({
     ownerAddress: { type: String, required: true, index: true },
     propertyAddress: { type: String },
     agentType: { type: String, default: 'property' },
@@ -73,7 +76,7 @@ const ProjectSchema = new mongoose.Schema({
 
 // Prevent overwrite on hot reload
 export const User = mongoose.models.User || mongoose.model('User', UserSchema);
-export const Microsite = mongoose.models.Microsite || mongoose.model('Microsite', MicrositeSchema);
+export const Task = mongoose.models.Task || mongoose.model('Task', TaskSchema);
 export const Project = mongoose.models.Project || mongoose.model('Project', ProjectSchema);
 
 export default dbConnect;

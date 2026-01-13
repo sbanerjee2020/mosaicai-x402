@@ -10,32 +10,98 @@ import { UploadCloud, FileText, Zap, ArrowLeft, Mic } from "lucide-react";
 
 import { useEffect } from "react";
 
-// Full Screen Progress Overlay (Reused/Adapted)
-function ProgressOverlay({ step, type, resultUrl }: { step: number, type: 'marketing' | 'lease' | 'podcast', resultUrl?: string }) {
+// Full Screen Progress Overlay (Updated for Async)
+function ProgressOverlay({ 
+    initialStep, 
+    type, 
+    resultUrl, 
+    taskId,
+    onStartNew,
+    onClose
+}: { 
+    initialStep: number, 
+    type: 'marketing' | 'lease' | 'podcast', 
+    resultUrl?: string,
+    taskId?: string,
+    onStartNew: () => void,
+    onClose: () => void
+}) {
+    const router = useRouter();
+    const { address } = useWallet();
+    const [status, setStatus] = useState<'processing' | 'complete' | 'failed'>('processing');
+    const [step, setStep] = useState(initialStep);
+    const [finalUrl, setFinalUrl] = useState(resultUrl);
+
+    const agentName = type === 'marketing' ? "Marketing Agent" : type === 'podcast' ? "Podcast Agent" : "Lease Agent";
+
+    useEffect(() => {
+        if (!taskId || !address) return;
+        
+        // Simulating steps visual only while processing
+        const stepInterval = setInterval(() => {
+            setStep(s => s < 3 ? s + 1 : s);
+        }, 2500);
+
+        // Real Polling
+        const pollInterval = setInterval(async () => {
+            try {
+                const res = await fetch("/api/tasks", { headers: { "x-wallet-address": address } });
+                const data = await res.json();
+                const records = Array.isArray(data) ? data : (data.records || []);
+                const task = records.find((t: any) => t.id === taskId || t._id === taskId);
+                
+                if (task) {
+                    if (task.status === 'complete') {
+                        setStatus('complete');
+                        setStep(4); // Finished
+                        setFinalUrl(
+                            task.agentType === 'lease' ? `/lease/${task.id || task._id}` 
+                            : task.agentType === 'podcast' ? `/podcast/${task.id || task._id}` 
+                            : `/site/${task.id || task._id}`
+                        );
+                        clearInterval(pollInterval);
+                        clearInterval(stepInterval);
+                    } else if (task.status === 'failed') {
+                        setStatus('failed');
+                        clearInterval(pollInterval);
+                        clearInterval(stepInterval);
+                    }
+                }
+            } catch (e) { console.error(e); }
+        }, 3000);
+
+        return () => {
+            clearInterval(pollInterval);
+            clearInterval(stepInterval);
+        };
+    }, [taskId, address]);
+
+
     const steps = type === 'marketing' 
-        ? ["Uploading Assets", "Analyzing Photos", "Generating Marketing Copy", "Building Microsite"]
+        ? ["Uploading Assets", "Analyzing Photos", "Generating Offering Memorandum", "Building Document"]
         : type === 'podcast'
             ? ["Uploading Document", "Structuring Script", "Generating Dialogue", "Finalizing Podcast Transcript"]
             : ["Uploading Lease", "OCR & Text Extraction", "Analyzing Clauses", "Calculating Financials"];
 
-    const isComplete = step >= steps.length;
+    const isComplete = status === 'complete';
+    const isFailed = status === 'failed';
 
     return (
         <div className="fixed inset-0 z-[100] bg-zinc-950/95 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
             <div className="max-w-md w-full p-8 text-center">
                 
-                <div className={`w-20 h-20 mx-auto mb-8 rounded-full flex items-center justify-center text-4xl shadow-[0_0_30px_rgba(0,0,0,0.5)] ${isComplete ? 'bg-green-500 text-black scale-110' : 'bg-zinc-800 text-zinc-500 animate-pulse'}`}>
-                    {isComplete ? '✓' : (type === 'marketing' ? '⚡️' : (type === 'podcast' ? '🎙️' : '📊'))}
+                <div className={`w-20 h-20 mx-auto mb-8 rounded-full flex items-center justify-center text-4xl shadow-[0_0_30px_rgba(0,0,0,0.5)] ${isComplete ? 'bg-green-500 text-black scale-110' : (isFailed ? 'bg-red-500 text-white' : 'bg-zinc-800 text-zinc-500 animate-pulse')}`}>
+                    {isComplete ? '✓' : (isFailed ? '⚠️' : (type === 'marketing' ? '⚡️' : (type === 'podcast' ? '🎙️' : '📊')))}
                 </div>
 
                 <h2 className="text-3xl font-bold mb-2 text-white">
-                    {isComplete ? "Ready!" : (type === 'marketing' ? "Creating Microsite..." : (type === 'podcast' ? "Generating Podcast..." : "Analyzing Lease..."))}
+                    {isComplete ? "Ready!" : (isFailed ? "Task Failed" : `${agentName} Working...`)}
                 </h2>
                 <p className="text-zinc-500 mb-12">
-                    {isComplete ? "Your assets have been generated successfully." : "Please wait while our AI agents process your data."}
+                    {isComplete ? "Your assets have been generated successfully." : (isFailed ? "Something went wrong." : "You can wait here or start another task.")}
                 </p>
 
-                <div className="space-y-6 relative mb-12 text-left bg-zinc-900/50 p-6 rounded-2xl border border-zinc-800">
+                {!isFailed && <div className="space-y-6 relative mb-12 text-left bg-zinc-900/50 p-6 rounded-2xl border border-zinc-800">
                     {steps.map((label, i) => {
                         const isCompleted = i < step || isComplete;
                         const isActive = i === step && !isComplete;
@@ -44,9 +110,9 @@ function ProgressOverlay({ step, type, resultUrl }: { step: number, type: 'marke
                             <div key={i} className="flex items-center gap-4">
                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-500 ${
                                     isCompleted 
-                                        ? 'bg-mosaic-green text-black scale-100 shadow-lg shadow-green-900/20' 
+                                        ? 'bg-green-500 text-black scale-100 shadow-lg shadow-green-900/20' 
                                         : isActive
-                                            ? 'bg-zinc-800 border-2 border-mosaic-green text-white scale-110'
+                                            ? 'bg-zinc-800 border-2 border-green-500 text-white scale-110'
                                             : 'bg-zinc-800 text-zinc-500 scale-90'
                                 }`}>
                                     {isCompleted ? '✓' : i + 1}
@@ -58,15 +124,31 @@ function ProgressOverlay({ step, type, resultUrl }: { step: number, type: 'marke
                             </div>
                         );
                     })}
-                </div>
+                </div>}
 
-                {isComplete && resultUrl && (
-                    <Link href={resultUrl}>
-                        <button className="px-8 py-4 bg-white text-black text-lg font-bold rounded-full hover:scale-105 active:scale-95 transition-all shadow-[0_0_20px_rgba(255,255,255,0.3)] animate-in slide-in-from-bottom-4 duration-500">
-                            {type === 'marketing' ? "View Microsite →" : (type === 'podcast' ? "Read Podcast Transcript →" : "View Lease Report →")}
-                        </button>
-                    </Link>
-                )}
+                <div className="flex flex-col gap-4">
+                    {isComplete && finalUrl && (
+                        <Link href={finalUrl}>
+                            <button className="w-full px-8 py-4 bg-white text-black text-lg font-bold rounded-xl hover:scale-105 active:scale-95 transition-all shadow-[0_0_20px_rgba(255,255,255,0.3)] animate-in slide-in-from-bottom-4 duration-500">
+                                {type === 'marketing' ? "View Offering Memorandum →" : (type === 'podcast' ? "Read Podcast Transcript →" : "View Lease Report →")}
+                            </button>
+                        </Link>
+                    )}
+                    
+                    <button 
+                         onClick={onStartNew}
+                         className="w-full px-8 py-4 bg-zinc-800 border border-zinc-700 text-white text-sm font-bold rounded-xl hover:bg-zinc-700 transition-all"
+                    >
+                         Start Another Task
+                    </button>
+
+                    <button 
+                         onClick={() => router.push('/dashboard')}
+                         className="text-zinc-500 hover:text-white text-xs uppercase tracking-widest mt-4"
+                    >
+                         Go to Dashboard
+                    </button>
+                </div>
             </div>
         </div>
     );
@@ -82,10 +164,9 @@ export default function CreateTaskPage() {
     const [activeTab, setActiveTab] = useState<'marketing' | 'lease' | 'podcast'>(initialType);
 
     const [files, setFiles] = useState<File[]>([]);
-    const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
-    const [uploadStep, setUploadStep] = useState(0); 
+    const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "processing" | "success" | "error">("idle");
+    const [currentTaskId, setCurrentTaskId] = useState<string>("");
     const [loadingMessage, setLoadingMessage] = useState("");
-    const [resultUrl, setResultUrl] = useState<string>("");
     
     const [showPayment, setShowPayment] = useState(false);
     const [paymentPrice, setPaymentPrice] = useState("0.00");
@@ -93,30 +174,25 @@ export default function CreateTaskPage() {
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) setFiles(Array.from(e.target.files));
         setUploadStatus("idle");
-        setUploadStep(0);
     };
 
-    const simulateProgress = () => {
-        let s = 0;
-        const int = setInterval(() => {
-            s++;
-            if (s < 4) setUploadStep(s);
-            else clearInterval(int);
-        }, 2000); 
-        return int;
+    const handleStartNew = () => {
+        setFiles([]);
+        setUploadStatus("idle");
+        setCurrentTaskId("");
+        setLoadingMessage("");
     };
 
     const handleUpload = async (paymentToken?: string) => {
         if (files.length === 0) return;
         setUploadStatus("uploading");
-        setUploadStep(0);
-        const progressInterval = simulateProgress();
+        setLoadingMessage("Starting Agent...");
 
         try {
+             // ... (Payment and FormData logic same as before)
              const formData = new FormData();
              files.forEach(f => formData.append("file", f));
              formData.append("agentType", activeTab);
-             // No projectId needed anymore
              
              const headers: Record<string, string> = {};
              if (paymentToken) headers["Authorization"] = `x402 ${paymentToken}`;
@@ -129,8 +205,6 @@ export default function CreateTaskPage() {
              });
              
              if (res.status === 402) {
-                 clearInterval(progressInterval);
-                 
                  if (address && credits > 0) {
                      setLoadingMessage(`Using Credit...`);
                      await fetch("/api/user/credits", {
@@ -152,17 +226,16 @@ export default function CreateTaskPage() {
 
              if (res.ok) {
                  const data = await res.json();
-                 setUploadStep(4); 
-                 await new Promise(r => setTimeout(r, 500)); 
-                 setResultUrl(data.micrositeUrl);
-                 setUploadStatus("success");
+                 // Async Handoff
+                 setCurrentTaskId(data.id);
+                 setUploadStatus("processing"); 
+                 // We do NOT redirect automatically anymore. 
+                 // We show the ProgressOverlay with "processing" state.
              } else {
-                 clearInterval(progressInterval);
                  setUploadStatus("error");
-                 setLoadingMessage("Analysis Failed");
+                 setLoadingMessage("Failed to start task");
              }
         } catch (e) {
-            clearInterval(progressInterval);
             setUploadStatus("error");
             setLoadingMessage("System Error");
         }
@@ -173,25 +246,17 @@ export default function CreateTaskPage() {
         handleUpload(token);
     };
 
-    // Auto Redirect Effect
-    useEffect(() => {
-        if (uploadStatus === 'success' && resultUrl) {
-           const timer = setTimeout(() => {
-                router.push(resultUrl);
-           }, 2000); // 2s delay to show verify checkmark
-           return () => clearTimeout(timer);
-        }
-    }, [uploadStatus, resultUrl, router]);
-
     return (
         <div className="min-h-screen">
             
             {/* FULL SCREEN OVERLAY */}
-            {(uploadStatus === 'uploading' || (uploadStatus === 'success' && resultUrl)) && (
+            {(uploadStatus === 'uploading' || uploadStatus === 'processing') && (
                 <ProgressOverlay 
-                    step={uploadStep} 
+                    initialStep={uploadStatus === 'uploading' ? 0 : 1} 
                     type={activeTab} 
-                    resultUrl={resultUrl}
+                    taskId={currentTaskId}
+                    onStartNew={handleStartNew}
+                    onClose={() => router.push('/dashboard')}
                 />
             )}
 
@@ -205,17 +270,6 @@ export default function CreateTaskPage() {
                 </div>
 
                 <div className="flex justify-center mb-8">
-                    <div className="bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-1 rounded-xl inline-flex shadow-sm">
-                        <button 
-                            onClick={() => setActiveTab('marketing')}
-                            className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${activeTab === 'marketing' 
-                                ? 'bg-white dark:bg-zinc-800 text-black dark:text-white shadow-sm' 
-                                : 'text-zinc-500 hover:text-black dark:hover:text-zinc-300'
-                            }`}
-                        >
-                            <Zap className="w-4 h-4" />
-                            Marketing
-                        </button>
                         <button 
                             onClick={() => setActiveTab('lease')}
                             className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${activeTab === 'lease' 
@@ -224,7 +278,7 @@ export default function CreateTaskPage() {
                             }`}
                         >
                             <FileText className="w-4 h-4" />
-                            Lease Analysis
+                            Lease Abstraction
                         </button>
                         <button 
                             onClick={() => setActiveTab('podcast')}
@@ -236,12 +290,21 @@ export default function CreateTaskPage() {
                             <Mic className="w-4 h-4" />
                             Podcast
                         </button>
-                    </div>
+                        <button 
+                            onClick={() => setActiveTab('marketing')}
+                            className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${activeTab === 'marketing' 
+                                ? 'bg-white dark:bg-zinc-800 text-black dark:text-white shadow-sm' 
+                                : 'text-zinc-500 hover:text-black dark:hover:text-zinc-300'
+                            }`}
+                        >
+                            <Zap className="w-4 h-4" />
+                            Offering Memorandum
+                        </button>
                 </div>
 
                 <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8 shadow-sm">
                     <h3 className="font-bold text-lg mb-6 flex items-center gap-2">
-                        {activeTab === 'marketing' ? 'Upload Property Assets' : (activeTab === 'podcast' ? 'Upload Podcast Document' : 'Upload Lease Document')}
+                        {activeTab === 'marketing' ? 'Upload Offering Memorandum Assets' : (activeTab === 'podcast' ? 'Upload Podcast Document' : 'Upload Lease Document')}
                         <span className="text-xs px-2 py-1 bg-zinc-100 dark:bg-zinc-800 rounded-full font-normal text-zinc-500">
                              {activeTab === 'marketing' ? 'Images Supported' : 'PDF Supported'}
                         </span>

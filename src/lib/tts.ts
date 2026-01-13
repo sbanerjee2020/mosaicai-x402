@@ -60,7 +60,7 @@ export async function generatePodcastAudio(script: { speaker: 'Alex' | 'Jamie', 
 
         if (audioPart && audioPart.inlineData) {
             console.log(`[GEMINI_AUDIO] Audio generated! Mime: ${audioPart.inlineData.mimeType}`);
-            let buffer = Buffer.from(audioPart.inlineData.data, 'base64');
+            let buffer: any = Buffer.from(audioPart.inlineData.data, 'base64');
 
             // Handle Raw PCM (audio/L16) by adding a WAV header
             if (audioPart.inlineData.mimeType.includes("audio/L16")) {
@@ -110,5 +110,5 @@ function addWavHeader(pcmData: Buffer, sampleRate: number, numChannels: number =
     header.write('data', 36);
     header.writeUInt32LE(dataLength, 40);
 
-    return Buffer.concat([header, pcmData]) as Buffer;
+    return Buffer.concat([header, pcmData]) as any;
 }

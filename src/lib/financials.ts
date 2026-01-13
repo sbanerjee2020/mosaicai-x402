@@ -116,27 +116,41 @@ export function analyzeLease(data: LeaseData): LeaseData {
     // For now, let's assume we build a default set if missing
     let financials = data.financials;
 
-    if (!financials) {
-        // Basic inference
-        // Robust parsing handling "$ 5,000.00" or "5000" etc.
-        const rawRent = String(data.monthlyRent || "0");
-        const monthlyRent = parseFloat(rawRent.replace(/[^0-9.]/g, ""));
-        // Assume 5 year term if dates missing
-        let months = 60;
-        if (data.leaseStartDate && data.leaseEndDate) {
-            const start = new Date(data.leaseStartDate);
-            const end = new Date(data.leaseEndDate);
+    // Data Hydration: Ensure financials object is robust
+    const rawRent = String(data.monthlyRent || "0");
+    const monthlyRent = parseFloat(rawRent.replace(/[^0-9.]/g, ""));
+
+    // Calculate Lease Months safely
+    let months = 60;
+    if (data.leaseStartDate && data.leaseEndDate) {
+        const start = new Date(data.leaseStartDate);
+        const end = new Date(data.leaseEndDate);
+        if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
             months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
         }
+    }
+    if (months <= 0) months = 60;
 
+    if (!financials) {
         financials = {
-            rentSchedule: [{ startMonth: 1, endMonth: months, amount: monthlyRent, description: "Base Rent" }],
+            rentSchedule: [],
             subleaseIncome: [],
             freeRentMonths: [],
             improvementAllowance: 0,
             discountRate: DEFAULT_DISCOUNT_RATE,
-            area: 1000 // Default placeholder area
+            area: 1000
         };
+    }
+
+    // Checking for partial data (even if financials existed)
+    if (!financials.rentSchedule) financials.rentSchedule = [];
+    if (!financials.subleaseIncome) financials.subleaseIncome = [];
+    if (!financials.freeRentMonths) financials.freeRentMonths = [];
+
+    // Fallback: Populate rent schedule if empty
+    if (financials.rentSchedule.length === 0) {
+        console.log(`[analyzeLease] Populating default rent schedule with: ${monthlyRent}`);
+        financials.rentSchedule = [{ startMonth: 1, endMonth: months, amount: monthlyRent, description: "Base Rent" }];
     }
 
     // Recalculate everything

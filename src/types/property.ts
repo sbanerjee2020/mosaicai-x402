@@ -85,7 +85,7 @@ export type AgentType = 'property' | 'lease' | 'podcast';
 export interface DARRecord {
     id: string;
     agentType: AgentType; // Default 'property'
-    status?: 'draft' | 'pending' | 'complete';
+    status?: 'draft' | 'pending' | 'processing' | 'complete' | 'failed';
     projectId?: string; // Linked Project ID
     data: PropertyData; // For Property Agent
     leaseData?: LeaseData; // For Lease Agent

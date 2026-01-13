@@ -13,6 +13,9 @@ export function calculatePrice(fileSize: number): string {
 
     // Linear Interpolation
     const ratio = (fileSize - minSize) / (maxSize - minSize);
-    const price = minPrice + ratio * (maxPrice - minPrice);
-    return price.toFixed(2);
+    const priceUSD = minPrice + ratio * (maxPrice - minPrice);
+
+    // Scale to credits (1 USD = 100 Credits)
+    const credits = Math.ceil(priceUSD * 100);
+    return credits.toString();
 }

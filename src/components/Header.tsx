@@ -11,7 +11,7 @@ import WalletSelector from "@/components/WalletSelector";
 // But let's keep the existing imports.
 
 export default function Header({ showNav = true, showLogo = true, className = "" }: { showNav?: boolean, showLogo?: boolean, className?: string }) {
-    const { address, chainId, isConnected, connect, disconnect, credits } = useWallet();
+    const { address, chainId, isConnected, connect, disconnect, credits, balance } = useWallet();
     const [showWalletSelector, setShowWalletSelector] = useState(false);
 
     const formatAddress = (addr: string) => {
@@ -30,10 +30,7 @@ export default function Header({ showNav = true, showLogo = true, className = ""
             {/* Navigation */}
             {showNav && (
                 <nav className="hidden md:flex items-center gap-6 absolute left-1/2 -translate-x-1/2">
-                    <Link href="/" className="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Agents</Link>
-                    <Link href="/pricing" className="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Pricing</Link>
-                    <Link href="/vault" className="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Vault</Link>
-                    <Link href="#" className="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Docs</Link>
+                    {/* Navigation links removed as per user request */}
                 </nav>
             )}
 
@@ -48,7 +45,8 @@ export default function Header({ showNav = true, showLogo = true, className = ""
                             className="flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300 font-mono text-sm hover:bg-zinc-800 transition-all shadow-lg hover:border-zinc-500"
                         >
                             <div className="flex flex-col items-end mr-2">
-                                <span className="text-xs text-zinc-400 font-medium">{credits} Credits</span>
+                                <span className="text-[10px] text-blue-400 font-bold leading-none">{balance} ETH</span>
+                                <span className="text-[10px] text-zinc-400 font-medium leading-none mt-1">{credits} Credits</span>
                             </div>
                             <div className="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 ring-2 ring-zinc-950" />
                             {address ? formatAddress(address) : ""}

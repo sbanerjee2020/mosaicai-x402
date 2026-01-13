@@ -30,7 +30,9 @@ interface WalletContextType {
     switchNetwork: (targetChainId: string) => Promise<void>;
     detectedWallets: EIP6963ProviderDetail[];
     credits: number;
+    balance: string;
     refreshCredits: () => Promise<void>;
+    refreshBalance: () => Promise<void>;
 }
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
@@ -66,8 +68,33 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         if (typeof window !== 'undefined' && window.ethereum) {
             checkConnection(window.ethereum as Eip1193Provider);
             
-            // Note: Listeners on window.ethereum only work for the "active" provider
-            // Real multi-wallet persistence requires storing the RDNS/UUID of the connected wallet
+            // Add Listeners
+            const onChainChanged = (chainIdHex: string) => {
+                const chainIdDec = parseInt(chainIdHex, 16).toString();
+                setChainId(chainIdDec);
+                console.log("[WalletContext] Chain changed to:", chainIdDec);
+            };
+
+            const onAccountsChanged = (accounts: string[]) => {
+                if (accounts.length > 0) {
+                    setAddress(accounts[0]);
+                    console.log("[WalletContext] Account changed to:", accounts[0]);
+                } else {
+                    setAddress(null);
+                    setChainId(null);
+                    console.log("[WalletContext] Disconnected");
+                }
+            };
+
+            (window.ethereum as any).on('chainChanged', onChainChanged);
+            (window.ethereum as any).on('accountsChanged', onAccountsChanged);
+
+            return () => {
+                if (window.ethereum) {
+                    (window.ethereum as any).removeListener('chainChanged', onChainChanged);
+                    (window.ethereum as any).removeListener('accountsChanged', onAccountsChanged);
+                }
+            };
         }
     }, []);
 
@@ -86,6 +113,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
 
     const connect = async (walletUuid?: string) => {
+        if (isConnecting) return; // Prevent re-entrant calls
         setIsConnecting(true);
         try {
             let providerInstance: Eip1193Provider | null = null;
@@ -149,7 +177,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
                     }
                 }
             }
-        } catch (error) {
+        } catch (error: any) {
+            // Ignore pending request errors or user rejection
+            if (error.code === -32002 || (error.info && error.info.error && error.info.error.code === -32002)) {
+                 console.log("Wallet connection request already pending. Please check your wallet.");
+                 return; 
+            }
+            if (error.code === 4001) {
+                console.log("User rejected wallet connection.");
+                return;
+            }
             console.error("Connection failed:", error);
             throw error;
         } finally {
@@ -201,28 +238,40 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
 
     const [credits, setCredits] = useState<number>(0);
+    const [balance, setBalance] = useState<string>("0.00");
 
-    // Fetch credits when address changes
     useEffect(() => {
         if (address) {
             refreshCredits();
+            refreshBalance();
         } else {
             setCredits(0);
+            setBalance("0.00");
         }
     }, [address]);
 
     const refreshCredits = async () => {
         if (!address) return;
         try {
-            console.log("Fetching credits for:", address);
             const res = await fetch(`/api/user/credits?walletAddress=${address.toLowerCase()}`);
             if (res.ok) {
                 const data = await res.json();
-                console.log("Credits fetched:", data.credits);
                 setCredits(data.credits || 0);
             }
         } catch (e) {
             console.error("Failed to fetch credits:", e);
+        }
+    };
+
+    const refreshBalance = async () => {
+        if (!address || !window.ethereum) return;
+        try {
+            const { ethers, BrowserProvider } = await import('ethers');
+            const provider = new BrowserProvider(window.ethereum as any);
+            const ethBal = await provider.getBalance(address);
+            setBalance(parseFloat(ethers.formatEther(ethBal)).toFixed(4));
+        } catch (e) {
+            console.error("Failed to fetch balance:", e);
         }
     };
 
@@ -233,7 +282,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             isConnected: !!address,
             isConnecting,
             credits,
+            balance,
             refreshCredits,
+            refreshBalance,
             connect,
             disconnect,
             switchNetwork,

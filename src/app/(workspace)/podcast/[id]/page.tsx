@@ -23,15 +23,10 @@ export default function PodcastViewPage({ params }: { params: Promise<{ id: stri
 
     const fetchRecord = async () => {
         try {
-            const res = await fetch("/api/microsites", {
-                headers: { "x-wallet-address": address || "" }
-            });
+            const res = await fetch(`/api/microsite/${id}`);
+            if (!res.ok) throw new Error("Podcast not found");
             const data = await res.json();
-            const records = Array.isArray(data) ? data : (data.records || []);
-            const found = records.find((r: any) => r.id === id);
-            if (found) {
-                setRecord(found);
-            }
+            setRecord(data);
         } catch (err) {
             console.error(err);
         } finally {
@@ -40,10 +35,8 @@ export default function PodcastViewPage({ params }: { params: Promise<{ id: stri
     };
 
     useEffect(() => {
-        if (address) {
-            fetchRecord();
-        }
-    }, [id, address]);
+        fetchRecord();
+    }, [id]);
 
     const handleGenerateAudio = async () => {
         if (!record || !address || isGenerating) return;
@@ -77,12 +70,8 @@ export default function PodcastViewPage({ params }: { params: Promise<{ id: stri
         }
     };
 
-    // Auto-trigger generation if audioUrl is missing and record is loaded
-    useEffect(() => {
-        if (record && record.podcastData && !record.podcastData.audioUrl && !isGenerating && !generationFailed) {
-            handleGenerateAudio();
-        }
-    }, [record, isGenerating, generationFailed]);
+    // We no longer auto-trigger here because it's handled in the background during creation.
+    // If it's missing, the user can still click the "Generate Audio" button manually.
 
     useEffect(() => {
         const audio = audioRef.current;

@@ -27,13 +27,13 @@ const ERC20_ABI = [
 ];
 
 const CHAINS: Record<string, string> = {
+    "1": "Ethereum Mainnet",
+    "8453": "Base Mainnet",
+    "11155111": "Sepolia",
     "84532": "Base Sepolia"
 };
 
-const TARGET_CHAIN_ID = "84532";
-const TARGET_CHAIN_HEX = "0x14a34";
-const TARGET_CHAIN_NAME = "Base Sepolia";
-const TARGET_RPC_URL = "https://sepolia.base.org";
+const SUPPORTED_CHAIN_IDS = Object.keys(CHAINS);
 
 // --- STRIPE CHECKOUT FORM ---
 const CheckoutForm = ({ amount, clientSecret, onSuccess, onError }: { amount: string, clientSecret: string, onSuccess: (tx: string) => void, onError: (msg: string) => void }) => {
@@ -107,7 +107,7 @@ export default function PaymentModal({
   onCancel,
   price,
 }: PaymentModalProps) {
-  const { address: wallet, chainId, refreshCredits } = useWallet();
+  const { address: wallet, chainId, refreshCredits, refreshBalance, credits } = useWallet();
   const [status, setStatus] = useState<"negotiating" | "paying" | "verified" | "delivering">("negotiating");
   const [balance, setBalance] = useState("0.00");
   const [tokenBalance, setTokenBalance] = useState<string | null>(null);
@@ -168,6 +168,7 @@ export default function PaymentModal({
               })
           });
           await refreshCredits(); // Update UI immediately
+          await refreshBalance(); // Update ETH balance too
       }
 
       setTimeout(() => {
@@ -178,7 +179,12 @@ export default function PaymentModal({
 
   const handlePayCrypto = async () => {
     if (!wallet || !MERCHANT_WALLET) { setError("Config Error"); return; }
-    if (chainId !== TARGET_CHAIN_ID) { setError(`Switch to ${TARGET_CHAIN_NAME}`); return; }
+    
+    // Check if current chain is supported
+    if (!chainId || !SUPPORTED_CHAIN_IDS.includes(chainId)) { 
+        setError(`Please switch to a supported network (Base, Eth, Sepolia)`); 
+        return; 
+    }
 
     setStatus("paying");
     setError(null);
@@ -209,12 +215,13 @@ export default function PaymentModal({
                  method: "POST",
                  body: JSON.stringify({ 
                      walletAddress: wallet, 
-                     amount: 50, // Standard Pro Pack
+                     amount: 0, // Standard Pro Pack
                      plan: 'pro' 
                  })
              });
              console.log("Credits added. Refreshing UI...");
              await refreshCredits();
+             await refreshBalance();
         }
 
         setTimeout(() => {
@@ -230,8 +237,9 @@ export default function PaymentModal({
   };
 
   const visualStatus = status === "negotiating" ? "negotiating" : (status as any);
-  const ethCost = (parseFloat(price) * 0.0003).toFixed(5);
-  const isWrongNetwork = !!(chainId && chainId !== TARGET_CHAIN_ID);
+  // Scale back credits to USD (price/100) then to ETH (0.0003)
+  const ethCost = ((parseFloat(price) || 0) / 100 * 0.0003).toFixed(6);
+  const isWrongNetwork = !!(chainId && !SUPPORTED_CHAIN_IDS.includes(chainId));
 
   return (
     <div className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center z-50 backdrop-blur-sm">
@@ -244,23 +252,37 @@ export default function PaymentModal({
 
         <WorkflowVisualizer status={visualStatus} />
 
-        {/* Amount Display */}
-        <div className="bg-zinc-800/50 p-4 rounded-lg mb-6 border border-zinc-700 flex justify-between items-center">
-            <div>
-                <span className="text-zinc-500 text-xs uppercase tracking-wide">Total Due</span>
+        {/* Wallet & Amount Summary */}
+        <div className="grid grid-cols-2 gap-2 mb-6">
+            <div className="bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50">
+                <span className="text-zinc-500 text-[9px] uppercase tracking-widest mb-1 block">Account</span>
+                <span className="text-[10px] font-mono text-zinc-300 truncate block">
+                    {wallet ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : "N/A"}
+                </span>
             </div>
-            <div className="text-right">
-                 {paymentMethod === "ETH" ? (
-                    <>
-                         <span className="text-2xl font-mono text-white block">Ξ {ethCost}</span>
-                         <span className="text-xs text-blue-400 font-bold">ETH</span>
-                    </>
-                ) : (
-                    <>
-                        <span className="text-2xl font-mono text-white block">${price}</span>
-                        <span className="text-xs text-green-400 font-bold">USD</span>
-                    </>
-                )}
+            <div className="bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50 text-right">
+                <span className="text-zinc-500 text-[9px] uppercase tracking-widest mb-1 block">Balance</span>
+                <div className="flex flex-col items-end">
+                    <span className="text-[10px] font-bold text-blue-400 leading-tight">{balance} ETH</span>
+                    <span className="text-[9px] text-zinc-500 leading-tight">{credits} Credits</span>
+                </div>
+            </div>
+            
+            <div className="col-span-2 bg-gradient-to-br from-zinc-800 to-zinc-900 p-4 rounded-xl border border-zinc-700 flex justify-between items-center shadow-lg">
+                <span className="text-zinc-400 text-xs font-medium">Total Resource Cost</span>
+                <div className="text-right">
+                    {paymentMethod === "ETH" ? (
+                        <>
+                            <span className="text-xl font-mono text-white block leading-none">Ξ {ethCost}</span>
+                            <span className="text-[10px] text-blue-400 font-bold uppercase tracking-tighter">ETH Network</span>
+                        </>
+                    ) : (
+                        <>
+                            <span className="text-xl font-mono text-white block leading-none">${price}</span>
+                            <span className="text-[10px] text-green-400 font-bold uppercase tracking-tighter">USD Equiv</span>
+                        </>
+                    )}
+                </div>
             </div>
         </div>
         
@@ -304,7 +326,7 @@ export default function PaymentModal({
             <div className="flex flex-col gap-3">
                  {isWrongNetwork && wallet && (
                      <div className="p-3 bg-orange-500/10 border border-orange-500/30 text-orange-400 text-xs rounded-lg text-center">
-                        Please Switch to Base Sepolia
+                        Network Unsupported. Switch to Base, Eth, or Sepolia.
                      </div>
                  )}
                 <button

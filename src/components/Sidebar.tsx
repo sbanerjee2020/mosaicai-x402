@@ -13,9 +13,9 @@ export default function Sidebar() {
 
     const links = [
         { href: "/dashboard", label: "All Tasks", icon: LayoutDashboard, filter: null },
-        { href: "/dashboard?filter=lease", label: "Lease Analyses", icon: FileText, filter: "lease" },
+        { href: "/dashboard?filter=lease", label: "Lease Abstractions", icon: FileText, filter: "lease" },
         { href: "/dashboard?filter=podcast", label: "Podcast Agents", icon: Mic, filter: "podcast" },
-        { href: "/dashboard?filter=marketing", label: "Marketing Sites", icon: Zap, filter: "marketing" },
+        { href: "/dashboard?filter=marketing", label: "Offering Memorandums", icon: Zap, filter: "marketing" },
         { href: "/pricing", label: "Plans & Billing", icon: CreditCard },
         { href: "/settings", label: "Settings", icon: Settings },
     ];

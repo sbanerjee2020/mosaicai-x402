@@ -1,5 +1,4 @@
-"use client";
-
+import { Suspense } from "react";
 import Sidebar from "@/components/Sidebar";
 
 export default function WorkspaceLayout({
@@ -9,9 +8,13 @@ export default function WorkspaceLayout({
 }) {
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 font-sans transition-colors">
-        <Sidebar />
+        <Suspense fallback={null}>
+            <Sidebar />
+        </Suspense>
         <div className="pl-64 min-h-screen transition-all">
-            {children}
+            <Suspense fallback={null}>
+                {children}
+            </Suspense>
         </div>
     </div>
   );

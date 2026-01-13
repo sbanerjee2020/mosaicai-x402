@@ -4,25 +4,11 @@ import { motion } from "framer-motion";
 
 const visualizations = [
   {
-    title: "Marketing Automation",
-    subtitle: "Property Microsites",
-    description: "Instantly transform property brochures into premium, interactive microsites with AI-driven insights.",
-    icon: "🏠",
-    color: "blue"
-  },
-  {
-    title: "Legal Abstraction",
+    title: "Lease Abstraction",
     subtitle: "Lease Analyzer",
     description: "Extract critical clauses and financial terms from complex lease documents with legal-grade precision.",
     icon: "📄",
     color: "green"
-  },
-  {
-    title: "x402 Protocol",
-    subtitle: "Agentic Payments",
-    description: "Seamless agent-to-agent value transfer powered by the Google Agentic Payments protocol.",
-    icon: "⚡",
-    color: "purple"
   },
   {
     title: "Audio Intelligence",
@@ -30,6 +16,20 @@ const visualizations = [
     description: "Convert property details into engaging, multi-speaker podcasts with native Gemini audio generation.",
     icon: "🎙️",
     color: "pink"
+  },
+  {
+    title: "Offering Memorandum Creator",
+    subtitle: "Offering Memorandum",
+    description: "Instantly transform property brochures into premium, interactive offering memorandums with AI-driven insights.",
+    icon: "🏠",
+    color: "blue"
+  },
+  {
+    title: "Micro Payment Protocol",
+    subtitle: "Agentic Payments",
+    description: "Seamless agent-to-agent value transfer powered by the Agentic Payments protocol.",
+    icon: "⚡",
+    color: "purple"
   }
 ];
 

@@ -23,8 +23,8 @@ export default function AgentSelector({ selected, onSelect }: AgentSelectorProps
                     <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center mb-4 text-2xl group-hover:scale-110 transition-transform">
                         🏠
                     </div>
-                    <h3 className={`text-lg font-bold mb-1 ${selected === 'property' ? 'text-white' : 'text-zinc-400'}`}>Property Microsite</h3>
-                    <p className="text-xs text-zinc-500">Generate marketing sites from brochures instantly.</p>
+                    <h3 className={`text-lg font-bold mb-1 ${selected === 'property' ? 'text-white' : 'text-zinc-400'}`}>Offering Memorandum</h3>
+                    <p className="text-xs text-zinc-500">Generate offering memorandums from brochures instantly.</p>
                 </div>
                 {selected === 'property' && <motion.div layoutId="highlight" className="absolute inset-0 border-2 border-mosaic-blue rounded-2xl pointer-events-none" />}
             </button>

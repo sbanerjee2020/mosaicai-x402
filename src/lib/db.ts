@@ -1,5 +1,5 @@
 
-import dbConnect, { Microsite, User } from './mongodb';
+import dbConnect, { Task, User } from './mongodb';
 import { DARRecord, PropertyData, LeaseData, PodcastData } from '@/types/property';
 import fs from 'fs/promises';
 import path from 'path';
@@ -31,7 +31,7 @@ export async function getRecords(ownerAddress?: string): Promise<DARRecord[]> {
     if (conn) {
         try {
             const query = ownerAddress ? { ownerAddress: ownerAddress.toLowerCase() } : {};
-            const docs = await Microsite.find(query).sort({ createdAt: -1 }).lean();
+            const docs = await Task.find(query).sort({ createdAt: -1 }).lean();
             return docs.map((doc: any) => mapDocToRecord(doc));
         } catch (e) {
             console.error("Mongo fetch failed, falling back to FS:", e);
@@ -52,7 +52,7 @@ export async function getRecord(id: string): Promise<DARRecord | null> {
     if (conn) {
         try {
             console.log(`Searching DB for ID: ${id}`);
-            const doc = await Microsite.findById(id).lean();
+            const doc = await Task.findById(id).lean();
             if (doc) {
                 console.log(`Found DB record for ID: ${id}`);
                 return mapDocToRecord(doc);
@@ -94,7 +94,7 @@ export async function saveRecord(record: DARRecord): Promise<void> {
         data: record.agentType === 'lease' ? record.leaseData : (record.agentType === 'podcast' ? record.podcastData : record.data),
         rawText: record.rawText,
         payment: record.payment,
-        status: 'complete'
+        status: record.status || 'complete'
     };
 
     if (record.agentType === 'podcast') {
@@ -108,14 +108,14 @@ export async function saveRecord(record: DARRecord): Promise<void> {
     if (conn) {
         try {
             if (record.id && record.id.length === 24) {
-                await Microsite.findByIdAndUpdate(record.id, updateData, { upsert: true, new: true });
+                await Task.findByIdAndUpdate(record.id, updateData, { upsert: true, new: true });
             } else {
-                const newDoc = new Microsite(updateData);
+                const newDoc = new Task(updateData);
                 await newDoc.save();
                 record.id = newDoc._id.toString();
                 // Update URL now that we have the ID
                 const finalUrl = record.agentType === 'lease' ? `/lease/${record.id}` : `/site/${record.id}`;
-                await Microsite.findByIdAndUpdate(record.id, { micrositeUrl: finalUrl });
+                await Task.findByIdAndUpdate(record.id, { micrositeUrl: finalUrl });
             }
             return;
         } catch (e) { console.error("Mongo save failed, using FS", e); }
@@ -149,7 +149,7 @@ export async function updateRecord(id: string, walletAddress: string, data: Part
     if (conn) {
         try {
             const query = { _id: id, ownerAddress: walletAddress.toLowerCase() };
-            const result = await Microsite.findOneAndUpdate(query, updateMap, { new: true });
+            const result = await Task.findOneAndUpdate(query, updateMap, { new: true });
             return !!result;
         } catch (e) {
             console.error("Mongo updateRecord failed", e);
@@ -317,9 +317,9 @@ export async function getProjectItems(projectId: string): Promise<DARRecord[]> {
     // Mongo
     if (conn) {
         try {
-            const { Microsite } = await import('./mongodb');
+            const { Task } = await import('./mongodb');
             // We use 'Microsite' model for DARRecords currently
-            const docs = await Microsite.find({ projectId }).sort({ createdAt: -1 }).lean();
+            const docs = await Task.find({ projectId }).sort({ createdAt: -1 }).lean();
             return docs.map(mapDocToRecord);
         } catch (e) {
             console.error("Mongo item fetch failed", e);
@@ -359,12 +359,18 @@ export async function getProject(id: string): Promise<ProjectRecord | null> {
 // --- UTILS ---
 function mapDocToRecord(doc: any): DARRecord {
     const data = doc.data || {};
-    // Auto-detect lease if it has lease-specific fields but wrong agentType (recovery for old records)
-    let agentType = doc.agentType || (data.tenantName ? 'lease' : 'property');
+    // Auto-detect agent type if missing
+    let agentType = doc.agentType;
+    if (!agentType) {
+        if (data.tenantName) agentType = 'lease';
+        else if (data.script || data.title) agentType = 'podcast';
+        else agentType = 'property';
+    }
 
     return {
         id: doc._id.toString(),
         agentType: agentType,
+        status: doc.status || 'complete',
         projectId: doc.projectId,
         ownerAddress: doc.ownerAddress,
         data: (agentType === 'property' ? data : {}) as PropertyData,
@@ -380,8 +386,8 @@ export async function clearRecords(): Promise<void> {
     const conn = await dbConnect();
     if (conn) {
         try {
-            const { Microsite, Project } = await import('./mongodb');
-            await Microsite.deleteMany({});
+            const { Task, Project } = await import('./mongodb');
+            await Task.deleteMany({});
             await Project.deleteMany({});
         } catch (e) { console.error("Mongo clear failed", e); }
     }

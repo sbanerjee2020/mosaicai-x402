@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getProjectItems } from "@/lib/db";
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
-        const projectId = params.id;
+        const { id: projectId } = await params;
         if (!projectId) {
             return NextResponse.json({ error: "Project ID required" }, { status: 400 });
         }

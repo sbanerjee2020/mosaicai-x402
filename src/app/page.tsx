@@ -48,7 +48,7 @@ export default function Home() {
                     Intelligence for the <br /> New Real Estate Economy
                 </h1>
                 <p className="text-xl text-zinc-400 max-w-2xl mx-auto mb-10">
-                    Mosaic AI leverages the x402 Protocol to deliver autonomous agents for property marketing, legal analysis, and protocol-native payments.
+                    Mosaic AI leverages the Micro Payment Protocol to deliver autonomous agents for property marketing, legal analysis, and protocol-native payments.
                 </p>
                 <button 
                     onClick={handleExplore}
@@ -59,7 +59,7 @@ export default function Home() {
                 </button>
                 {!isConnected && (
                     <p className="text-xs text-zinc-500 mt-4">
-                        * OpenAI & x402 Protocol require wallet authentication
+                        * OpenAI & Micro Payment Protocol require wallet authentication
                     </p>
                 )}
             </div>
@@ -67,7 +67,7 @@ export default function Home() {
             <UsageVisualizations />
 
             <div className="mt-20 text-center pb-20">
-                <p className="text-zinc-500 text-sm uppercase tracking-widest font-bold">Powered by Google Agentic Payments Protocol</p>
+                <p className="text-zinc-500 text-sm uppercase tracking-widest font-bold">Powered by Agentic Payments Protocol</p>
             </div>
         </motion.div>
     </main>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useWallet } from "@/context/WalletContext";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import MicrositeList from "@/components/MicrositeList";
 
 // Inline Icons to avoid dependency issues
 const Lock = ({ className }: { className?: string }) => (
@@ -40,8 +41,6 @@ interface MicrositeRecord {
 export default function VaultPage() {
     const { address, isConnected, connect } = useWallet();
     const [credits, setCredits] = useState<number>(0);
-    const [history, setHistory] = useState<MicrositeRecord[]>([]);
-    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
         if (address) {
@@ -49,30 +48,8 @@ export default function VaultPage() {
             const creditKey = `x402_credits_${address}`;
             const stored = localStorage.getItem(creditKey);
             setCredits(stored ? parseInt(stored) : 0);
-
-            // Load History
-            fetchHistory(address);
         }
     }, [address]);
-
-    const fetchHistory = async (walletAddr: string) => {
-        setLoading(true);
-        try {
-            const res = await fetch("/api/microsites", {
-                headers: {
-                    "x-wallet-address": walletAddr
-                }
-            });
-            if (res.ok) {
-                const data = await res.json();
-                setHistory(data);
-            }
-        } catch (e) {
-            console.error("Failed to fetch history", e);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     if (!isConnected) {
         return (
@@ -165,54 +142,17 @@ export default function VaultPage() {
                 </div>
 
                 {/* History Section */}
-                <div className="border border-zinc-800 rounded-2xl bg-zinc-900/30 overflow-hidden">
+                <div className="border border-zinc-800 rounded-2xl bg-zinc-900/30 overflow-hidden min-h-[400px]">
                     <div className="p-6 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/50">
                         <div className="flex items-center gap-2">
                              <History className="w-5 h-5 text-zinc-400" />
                              <h2 className="font-bold text-lg">Analysis History</h2>
                         </div>
-                        <span className="text-xs text-zinc-500 bg-zinc-900 px-3 py-1 rounded-full">{history.length} Records</span>
                     </div>
 
-                    {loading ? (
-                         <div className="p-12 text-center text-zinc-500">Loading secure history...</div>
-                    ) : history.length === 0 ? (
-                        <div className="p-12 text-center">
-                            <p className="text-zinc-400 mb-4">No analysis history found.</p>
-                            <Link href="/" className="px-6 py-2 bg-white text-black rounded-full font-bold text-sm hover:bg-zinc-200">
-                                Create New Analysis
-                            </Link>
-                        </div>
-                    ) : (
-                        <div className="divide-y divide-zinc-800">
-                            {history.map((record) => (
-                                <div key={record.id} className="p-4 hover:bg-zinc-900/50 transition-colors flex items-center justify-between group">
-                                    <div className="flex items-start gap-4">
-                                        <div className="w-10 h-10 rounded-lg bg-zinc-800 flex items-center justify-center text-zinc-500 font-mono text-xs">
-                                            DOC
-                                        </div>
-                                        <div>
-                                            <h4 className="text-white font-medium text-sm mb-1">{record.address}</h4>
-                                            <div className="flex gap-3 text-xs text-zinc-500">
-                                                <span>{new Date(record.createdAt).toLocaleDateString()}</span>
-                                                <span>•</span>
-                                                <span className="uppercase">{record.analysis?.zoning || "Pending"}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <Link 
-                                            href={`/site/${record.id}`} 
-                                            className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg flex items-center gap-1"
-                                        >
-                                            View Report <ExternalLink className="w-3 h-3" />
-                                        </Link>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                    <div className="p-6">
+                        <MicrositeList refreshTrigger={0} filter="all" />
+                    </div>
                 </div>
             </div>
         </div>

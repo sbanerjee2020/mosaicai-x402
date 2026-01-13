@@ -5,24 +5,165 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { DARRecord } from "@/types/property";
-
 import { useWallet } from "@/context/WalletContext";
+import { History, Zap, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+
+// --- Sub-component for Task Cards ---
+function TaskCard({ site, animFrame }: { site: DARRecord; animFrame: number }) {
+  const isLease = site.agentType === 'lease';
+  const isPodcast = site.agentType === 'podcast';
+  const isProcessing = site.status === 'processing';
+  const isFailed = site.status === 'failed';
+
+  // Specific Agent Name
+  const agentName = isLease ? "Lease Agent" : isPodcast ? "Podcast Agent" : "Marketing Agent";
+  
+  // Link Logic: Disable if processing/failed
+  const href = (isProcessing || isFailed) 
+    ? '#' 
+    : (isLease ? `/lease/${site.id}` : (isPodcast ? `/podcast/${site.id}` : `/site/${site.id}`));
+
+  const hoverColor = isLease ? 'group-hover:border-mosaic-green' : (isPodcast ? 'group-hover:border-purple-500' : 'group-hover:border-mosaic-blue');
+  const titleColor = isLease ? 'group-hover:text-mosaic-green' : (isPodcast ? 'group-hover:text-purple-400' : 'group-hover:text-mosaic-blue');
+
+  const processingTexts = isLease 
+    ? ["Scanning Document...", "Identifying Parties...", "Extracting Clauses...", "Analyzing Financials..."]
+    : isPodcast 
+    ? ["Reading Document...", "Writing Script...", "Synthesizing Audio...", "Mixing Track..."]
+    : ["Analyzing Layout...", "Extracting Photos...", "Scanning Amenities...", "Finalizing Site..."];
+
+  return (
+    <Link 
+      href={href} 
+      className={`group ${isProcessing || isFailed ? 'cursor-default' : 'cursor-pointer'}`}
+      onClick={(e) => (isProcessing || isFailed) && e.preventDefault()}
+    >
+      <div className={`relative bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden ${!isProcessing && !isFailed ? hoverColor : ''} transition-all duration-300 flex flex-col aspect-[4/5] ${!isProcessing && !isFailed ? 'hover:scale-105 hover:shadow-xl' : ''}`}>
+        
+        {/* PROCESSING OVERLAY */}
+        {isProcessing && (
+          <div className="absolute inset-0 z-20 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4">
+            <Loader2 className="w-8 h-8 text-white animate-spin mb-3" />
+            <p className="text-xs font-bold text-white uppercase tracking-widest mb-1">{agentName}</p>
+            <p className="text-[10px] text-green-400 font-mono animate-pulse">
+              {processingTexts[animFrame % processingTexts.length]}
+            </p>
+          </div>
+        )}
+
+        {/* FAILED OVERLAY */}
+        {isFailed && (
+          <div className="absolute inset-0 z-20 bg-red-900/20 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4">
+            <AlertCircle className="w-8 h-8 text-red-500 mb-2" />
+            <p className="text-xs font-bold text-red-400">Task Failed</p>
+          </div>
+        )}
+
+        {/* Image / Icon Header */}
+        <div className="relative flex-1 bg-zinc-950 min-h-0">
+          {isLease ? (
+            <div className="flex flex-col items-center justify-center h-full bg-zinc-900/50 p-4 text-center">
+              <span className="text-3xl mb-2 group-hover:scale-125 transition-transform duration-300">📄</span>
+              <span className="text-[10px] font-bold text-mosaic-green uppercase tracking-widest bg-green-500/10 px-2 py-0.5 rounded-full border border-green-500/20">Lease Analysis</span>
+            </div>
+          ) : isPodcast ? (
+            <div className="flex flex-col items-center justify-center h-full bg-zinc-900/50 p-4 text-center">
+              <span className="text-3xl mb-2 group-hover:scale-125 transition-transform duration-300">🎙️</span>
+              <span className="text-[10px] font-bold text-purple-400 uppercase tracking-widest bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">Podcast Agent</span>
+            </div>
+          ) : site.data?.imageUrl ? (
+            <Image 
+              src={site.data.imageUrl} 
+              alt={site.data.address || "Property"} 
+              fill 
+              className="object-cover group-hover:scale-110 transition-transform duration-500"
+            />
+          ) : (
+            <div className="flex items-center justify-center h-full text-zinc-700">
+              <span className="text-3xl">🏠</span>
+            </div>
+          )}
+          
+          {site.payment && (
+            <div className="absolute top-2 right-2 bg-green-500/10 backdrop-blur-md border border-green-500/20 text-green-400 text-[8px] font-mono w-4 h-4 rounded-full flex items-center justify-center shadow-sm" title="Paid">
+              <CheckCircle2 className="w-3 h-3" />
+            </div>
+          )}
+        </div>
+
+        {/* Content - Compact */}
+        <div className="p-3 bg-zinc-900 border-t border-zinc-800">
+          {isLease ? (
+            <>
+              <h3 className={`text-sm font-bold text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
+                {site.leaseData?.tenantName || "Untitled"}
+              </h3>
+              <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
+                {site.leaseData?.landlordName || "N/A"}
+              </p>
+            </>
+          ) : isPodcast ? (
+            <>
+              <h3 className={`text-sm font-bold text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
+                {site.podcastData?.title || "Untitled Podcast"}
+              </h3>
+              <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
+                {site.podcastData?.summary || "Real Estate Discussion"}
+              </p>
+            </>
+          ) : (
+            <>
+              <h3 className={`text-sm font-bold text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
+                {site.data?.address || "Untitled"}
+              </h3>
+              <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
+                {site.data?.price ? `$${site.data.price.toLocaleString()}` : "Price Upon Request"}
+              </p>
+            </>
+          )}
+
+          {/* Spent / Type info */}
+          <div className="flex justify-between items-center mt-3 pt-2 border-t border-zinc-800/50">
+             <div className="flex items-center gap-1.5">
+                <div className="w-1.5 h-1.5 rounded-full bg-blue-500/50" />
+                <span className="text-[9px] font-mono text-zinc-400">
+                  {site.payment?.amount ? `${site.payment.amount} Credits` : "Trial"}
+                </span>
+             </div>
+             <span className="text-[8px] text-zinc-600 bg-zinc-800/50 px-1.5 py-0.5 rounded uppercase tracking-widest font-bold">
+               {site.agentType}
+             </span>
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
 
 export default function MicrositeList({ refreshTrigger, filter = "all" }: { refreshTrigger: number, filter?: string }) {
   const { address } = useWallet();
   const [microsites, setMicrosites] = useState<DARRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [internalTrigger, setInternalTrigger] = useState(0);
+  const [animFrame, setAnimFrame] = useState(0);
 
+  // Status Animation Loop
+  useEffect(() => {
+    const int = setInterval(() => setAnimFrame(f => f + 1), 2000);
+    return () => clearInterval(int);
+  }, []);
+
+  // Main Data Loading
   useEffect(() => {
     if (!address) {
-        setMicrosites([]);
-        setLoading(false);
-        return;
+      setMicrosites([]);
+      setLoading(false);
+      return;
     }
 
     setLoading(true);
-    fetch("/api/microsites", {
-        headers: { "x-wallet-address": address }
+    fetch("/api/tasks", {
+      headers: { "x-wallet-address": address }
     })
       .then((res) => res.json())
       .then((data) => {
@@ -37,123 +178,92 @@ export default function MicrositeList({ refreshTrigger, filter = "all" }: { refr
         console.error(err);
         setLoading(false);
       });
-  }, [refreshTrigger, address, filter]);
+  }, [refreshTrigger, internalTrigger, address, filter]);
+
+  // Polling for active tasks
+  useEffect(() => {
+    const hasProcessing = microsites.some(s => s.status === 'processing');
+    if (hasProcessing) {
+      const interval = setInterval(() => {
+        setInternalTrigger(prev => prev + 1);
+      }, 3000);
+      return () => clearInterval(interval);
+    }
+  }, [microsites]);
 
   const handleClear = async () => {
-    if (!confirm("Are you sure you want to clear your entire activity history? This cannot be undone.")) return;
-    
-    if (!address) return;
-
+    if (!address || !confirm("Clear all activity history?")) return;
     try {
-      const res = await fetch("/api/microsites/clear", { 
-          method: "POST",
-          headers: { "x-wallet-address": address }
+      const res = await fetch("/api/tasks/clear", { 
+        method: "POST",
+        headers: { "x-wallet-address": address }
       });
-      if (res.ok) {
-        setMicrosites([]);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+      if (res.ok) setMicrosites([]);
+    } catch (err) { console.error(err); }
   };
 
-  if (loading) return null;
+  if (loading && microsites.length === 0) {
+    return (
+      <div className="w-full flex items-center justify-center p-12 text-zinc-500 animate-pulse">
+        <Loader2 className="w-5 h-5 mr-2 animate-spin" /> Loading Activity...
+      </div>
+    );
+  }
 
-  if (microsites.length === 0) return null;
+  if (microsites.length === 0 && !loading) return null;
+
+  const activeTasks = microsites.filter(m => m.status === 'processing');
+  const finishedTasks = microsites.filter(m => m.status !== 'processing');
 
   return (
-    <div className="w-full max-w-5xl mt-20">
-      <div className="flex justify-between items-center mb-8 border-l-4 border-mosaic-blue pl-4">
-        <h2 className="text-xl font-bold text-white">Activity History</h2>
-        <button 
-           onClick={handleClear}
-           className="text-xs font-medium text-zinc-500 hover:text-red-400 transition-colors uppercase tracking-widest flex items-center gap-2"
-        >
-           <span>🗑️</span> Clear All
-        </button>
-      </div>
+    <div className="w-full max-w-5xl">
       
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {microsites.map((site) => {
-          const isLease = site.agentType === 'lease';
-          const isPodcast = site.agentType === 'podcast';
-          const href = isLease ? `/lease/${site.id}` : (isPodcast ? `/podcast/${site.id}` : `/site/${site.id}`);
-          const hoverColor = isLease ? 'group-hover:border-mosaic-green' : (isPodcast ? 'group-hover:border-purple-500' : 'group-hover:border-mosaic-blue');
-          const titleColor = isLease ? 'group-hover:text-mosaic-green' : (isPodcast ? 'group-hover:text-purple-400' : 'group-hover:text-mosaic-blue');
+      {/* ACTIVE SECTION */}
+      {activeTasks.length > 0 && (
+        <div className="mb-12">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="relative">
+              <Zap className="w-5 h-5 text-green-400" />
+              <div className="absolute inset-0 text-green-400 blur-sm animate-pulse"><Zap className="w-5 h-5" /></div>
+            </div>
+            <h2 className="text-xl font-bold text-white tracking-tight">Active Agents</h2>
+            <div className="h-[1px] flex-1 bg-gradient-to-r from-green-500/20 to-transparent ml-4" />
+          </div>
           
-          return (
-            <Link href={href} key={site.id} className="group">
-              <div className={`bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden ${hoverColor} transition-all duration-300 flex flex-col aspect-[4/5] hover:scale-105 hover:shadow-xl`}>
-                
-                {/* Image / Icon Header */}
-                <div className="relative flex-1 bg-zinc-950 min-h-0">
-                  {isLease ? (
-                    <div className="flex flex-col items-center justify-center h-full bg-zinc-900/50 p-4 text-center">
-                        <span className="text-3xl mb-2 group-hover:scale-125 transition-transform duration-300">📄</span>
-                        <span className="text-[10px] font-bold text-mosaic-green uppercase tracking-widest bg-green-500/10 px-2 py-0.5 rounded-full border border-green-500/20">Lease Analysis</span>
-                    </div>
-                  ) : isPodcast ? (
-                    <div className="flex flex-col items-center justify-center h-full bg-zinc-900/50 p-4 text-center">
-                        <span className="text-3xl mb-2 group-hover:scale-125 transition-transform duration-300">🎙️</span>
-                        <span className="text-[10px] font-bold text-purple-400 uppercase tracking-widest bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">Podcast Agent</span>
-                    </div>
-                  ) : site.data.imageUrl ? (
-                    <Image 
-                      src={site.data.imageUrl} 
-                      alt={site.data.address || "Property"} 
-                      fill 
-                      className="object-cover group-hover:scale-110 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="flex items-center justify-center h-full text-zinc-700">
-                      <span className="text-3xl">🏠</span>
-                    </div>
-                  )}
-                  
-                  {/* Payment Badge - Mini */}
-                  {site.payment && (
-                      <div className="absolute top-2 right-2 bg-green-500/10 backdrop-blur-md border border-green-500/20 text-green-400 text-[8px] font-mono w-4 h-4 rounded-full flex items-center justify-center shadow-sm" title="Paid">
-                          <span>✓</span>
-                      </div>
-                  )}
-                </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {activeTasks.map(site => (
+              <TaskCard key={site.id} site={site} animFrame={animFrame} />
+            ))}
+          </div>
+        </div>
+      )}
 
-                {/* Content - Compact */}
-                <div className="p-3 bg-zinc-900 border-t border-zinc-800">
-                  {isLease ? (
-                    <>
-                        <h3 className={`text-sm font-bold text-white mb-0.5 ${titleColor} transition-colors line-clamp-1`}>
-                        {site.leaseData?.tenantName || "Untitled"}
-                        </h3>
-                        <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
-                        {site.leaseData?.landlordName || "N/A"}
-                        </p>
-                    </>
-                  ) : isPodcast ? (
-                    <>
-                        <h3 className={`text-sm font-bold text-white mb-0.5 ${titleColor} transition-colors line-clamp-1`}>
-                        {site.podcastData?.title || "Untitled Podcast"}
-                        </h3>
-                        <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
-                        {site.podcastData?.summary || "Real Estate Discussion"}
-                        </p>
-                    </>
-                  ) : (
-                    <>
-                        <h3 className={`text-sm font-bold text-white mb-0.5 ${titleColor} transition-colors line-clamp-1`}>
-                        {site.data.address || "Untitled"}
-                        </h3>
-                        <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
-                        {site.data.price ? `$${site.data.price.toLocaleString()}` : "Price Upon Request"}
-                        </p>
-                    </>
-                  )}
-                </div>
-
-              </div>
-            </Link>
-          );
-        })}
+      {/* HISTORY SECTION */}
+      <div className="animate-in fade-in duration-700">
+        <div className="flex justify-between items-center mb-6 border-l-4 border-mosaic-blue pl-4">
+          <div className="flex items-center gap-2">
+            <History className="w-5 h-5 text-zinc-400" />
+            <h2 className="text-xl font-bold text-white tracking-tight">Activity History</h2>
+          </div>
+          <button 
+            onClick={handleClear}
+            className="text-[10px] font-bold text-zinc-600 hover:text-red-400 transition-colors uppercase tracking-[0.2em]"
+          >
+            Clear History
+          </button>
+        </div>
+        
+        {finishedTasks.length > 0 ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {finishedTasks.map(site => (
+              <TaskCard key={site.id} site={site} animFrame={animFrame} />
+            ))}
+          </div>
+        ) : (
+          <div className="border border-dashed border-zinc-800 rounded-2xl p-12 text-center text-zinc-600">
+            No history yet. Start a new analysis above.
+          </div>
+        )}
       </div>
     </div>
   );

@@ -21,19 +21,19 @@ export default function MicrositePreview({ url, agentType = 'property' }: { url:
           />
         </svg>
         <h3 className="text-lg font-semibold">
-            {isLease ? "Success! Lease Analysis Ready" : "Success! Microsite Generated"}
+            {isLease ? "Success! Lease Analysis Ready" : "Success! Memorandum Generated"}
         </h3>
       </div>
       <p className="text-zinc-400 mb-6">
         {isLease 
           ? "Your lease document has been analyzed and the legal abstract is ready for review."
-          : "Your property document has been analyzed, parsed into DAR JSON, and your microsite is live."}
+          : "Your property document has been analyzed, parsed into DAR JSON, and your offering memorandum is live."}
       </p>
       <Link
         href={url}
         className={`inline-flex items-center justify-center px-6 py-3 rounded-xl text-white transition-colors font-medium shadow-lg ${isLease ? 'bg-mosaic-green hover:bg-green-600 shadow-green-600/20' : 'bg-green-600 hover:bg-green-500 shadow-green-600/20'}`}
       >
-        {isLease ? "View Analysis Report" : "View Microsite"}
+        {isLease ? "View Analysis Report" : "View Memorandum"}
         <svg
           className="w-4 h-4 ml-2"
           fill="none"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import PaymentModal from "@/components/PaymentModal";
@@ -36,7 +36,7 @@ function ProgressOverlay({ step, type, onComplete, resultUrl }: { step: number, 
                 <div className="space-y-6 relative mb-12 text-left bg-zinc-900/50 p-6 rounded-2xl border border-zinc-800">
                     {steps.map((label, i) => (
                         <div key={i} className="flex items-center gap-4">
-                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-500 ${i <= step ? 'bg-mosaic-green text-black scale-100 shadow-lg shadow-green-900/20' : 'bg-zinc-800 text-zinc-600 scale-90'}`}>
+                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-500 ${i <= step ? 'bg-green-500 text-black scale-100 shadow-lg shadow-green-900/20' : 'bg-zinc-800 text-zinc-600 scale-90'}`}>
                                  {i < step || isComplete ? '✓' : i + 1}
                              </div>
                              <span className={`text-lg transition-colors duration-500 ${i === step && !isComplete ? 'text-white font-bold' : (i < step || isComplete ? 'text-green-400' : 'text-zinc-600')}`}>
@@ -59,7 +59,7 @@ function ProgressOverlay({ step, type, onComplete, resultUrl }: { step: number, 
     );
 }
 
-export default function PropertyDetailView() {
+function PropertyDetailContent() {
     const params = useParams();
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -117,7 +117,7 @@ export default function PropertyDetailView() {
         try {
              const formData = new FormData();
              files.forEach(f => formData.append("file", f));
-             formData.append("agentType", type === 'marketing' ? 'property' : 'lease');
+             formData.append("agentType", type);
              formData.append("projectId", projectId);
              
              const headers: Record<string, string> = {};
@@ -229,7 +229,7 @@ export default function PropertyDetailView() {
                     <div className="lg:col-span-1">
                         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sticky top-24">
                             <h3 className="font-bold text-lg mb-4">
-                                {activeTab === 'marketing' ? "Create Marketing Site" : "Analyze New Lease"}
+                                {activeTab === 'marketing' ? "Create Offering Memorandum" : "Analyze New Lease"}
                             </h3>
                             
                             <div className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${activeTab === 'marketing' ? 'border-blue-900/50 bg-blue-900/10' : 'border-green-900/50 bg-green-900/10'}`}>
@@ -308,5 +308,13 @@ export default function PropertyDetailView() {
                 />
             )}
         </div>
+    );
+}
+
+export default function PropertyDetailView() {
+    return (
+        <Suspense fallback={null}>
+            <PropertyDetailContent />
+        </Suspense>
     );
 }

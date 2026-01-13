@@ -2,13 +2,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 
-// Initialize Stripe with Secret Key (Server-Side)
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-    // apiVersion: "2024-06-20", // Let it default to avoid typing issues with older types
+export const dynamic = 'force-dynamic';
+
+const getStripe = () => new Stripe(process.env.STRIPE_SECRET_KEY!, {
+    // apiVersion: "2024-06-20",
 });
 
 export async function POST(req: NextRequest) {
     try {
+        const stripe = getStripe();
         const { amount, currency = "usd", metadata } = await req.json();
 
         // Validate Amount (Stripe expects integer cents)

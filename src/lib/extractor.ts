@@ -1,13 +1,22 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { DARRecord, PropertyData, AgentType } from "@/types/property";
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+const getGenAI = () => {
+    const key = process.env.GEMINI_API_KEY || "AI_KEY_PLACEHOLDER";
+    return new GoogleGenerativeAI(key);
+};
+
+export interface FileData {
+    name: string;
+    type: string;
+    buffer: Buffer;
+}
 
 function generateObjectId() {
     return Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 }
 
-export async function extractDataFromDocument(files: File[], agentType: AgentType = 'property'): Promise<DARRecord> {
+export async function extractDataFromDocument(files: FileData[], agentType: AgentType = 'property'): Promise<DARRecord> {
     if (agentType === 'lease') {
         return extractLeaseData(files);
     }
@@ -17,8 +26,8 @@ export async function extractDataFromDocument(files: File[], agentType: AgentTyp
     return extractPropertyData(files);
 }
 
-async function extractPropertyData(files: File[]): Promise<DARRecord> {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
     const prompt = `
     You are an expert real estate analyst. 
     Analyze the provided property document(s) (PDFs, Images) and extract the following structured data.
@@ -50,10 +59,9 @@ async function extractPropertyData(files: File[]): Promise<DARRecord> {
     try {
         const parts = await Promise.all(
             files.map(async (file) => {
-                const buffer = Buffer.from(await file.arrayBuffer());
                 return {
                     inlineData: {
-                        data: buffer.toString("base64"),
+                        data: file.buffer.toString("base64"),
                         mimeType: file.type || "application/pdf"
                     }
                 };
@@ -97,8 +105,8 @@ async function extractPropertyData(files: File[]): Promise<DARRecord> {
     }
 }
 
-async function extractLeaseData(files: File[]): Promise<DARRecord> {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
     const prompt = `
     You are an expert legal lease analyst.
     Analyze the provided commercial/residential lease document(s) (PDFs or Images) and extract the following structured data.
@@ -143,18 +151,17 @@ async function extractLeaseData(files: File[]): Promise<DARRecord> {
 
         const parts = await Promise.all(
             filteredFiles.map(async (file) => {
-                const buffer = Buffer.from(await file.arrayBuffer());
                 const mimeType = file.type || (file.name.endsWith(".pdf") ? "application/pdf" : "application/pdf");
 
-                console.log(`[LeaseExtractor] Sending to Gemini: ${file.name}, Type: ${mimeType}, Size: ${buffer.length} bytes`);
+                console.log(`[LeaseExtractor] Sending to Gemini: ${file.name}, Type: ${mimeType}, Size: ${file.buffer.length} bytes`);
 
-                if (buffer.length === 0) {
+                if (file.buffer.length === 0) {
                     throw new Error(`File ${file.name} is empty.`);
                 }
 
                 return {
                     inlineData: {
-                        data: buffer.toString("base64"),
+                        data: file.buffer.toString("base64"),
                         mimeType
                     }
                 };
@@ -203,8 +210,8 @@ async function extractLeaseData(files: File[]): Promise<DARRecord> {
         throw new Error(error.message || "Failed to extract lease data");
     }
 }
-async function extractPodcastData(files: File[]): Promise<DARRecord> {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" }); // Using 1.5 Flash for speed
+async function extractPodcastData(files: FileData[]): Promise<DARRecord> {
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" }); // Using 1.5 Flash for speed
     const prompt = `
     You are an expert real estate podcast producer and scriptwriter.
     Create a highly engaging 2-person podcast script based on the provided real estate document(s).
@@ -233,11 +240,10 @@ async function extractPodcastData(files: File[]): Promise<DARRecord> {
     try {
         const parts = await Promise.all(
             files.map(async (file) => {
-                const buffer = Buffer.from(await file.arrayBuffer());
                 const mimeType = file.type || (file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg");
                 return {
                     inlineData: {
-                        data: buffer.toString("base64"),
+                        data: file.buffer.toString("base64"),
                         mimeType
                     }
                 };

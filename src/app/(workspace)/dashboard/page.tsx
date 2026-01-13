@@ -151,9 +151,9 @@ export default function Dashboard() {
                             <div className="w-14 h-14 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-6 text-blue-500 group-hover:scale-110 group-hover:bg-blue-500/20 transition-all duration-500 shadow-inner">
                                 <Zap className="w-7 h-7" />
                             </div>
-                            <h3 className="text-xl font-black mb-2 tracking-tight group-hover:text-blue-400 transition-colors">Marketing Site</h3>
+                            <h3 className="text-xl font-black mb-2 tracking-tight group-hover:text-blue-400 transition-colors">Offering Memorandum Creator</h3>
                             <p className="text-zinc-400 text-sm leading-relaxed max-w-[280px]">
-                                Transform property photos and details into high-conversion, professional microsites.
+                                Transform property photos and details into high-conversion, professional offering memorandums.
                             </p>
                         </div>
 
