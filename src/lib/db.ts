@@ -1,56 +1,390 @@
 
+import dbConnect, { Microsite, User } from './mongodb';
+import { DARRecord, PropertyData, LeaseData, PodcastData } from '@/types/property';
 import fs from 'fs/promises';
 import path from 'path';
-import { DARRecord } from '@/types/property';
 
-const isProd = process.env.NODE_ENV === 'production';
-const DB_PATH = isProd ? '/tmp/db.json' : path.join(process.cwd(), 'data', 'db.json');
-const DATA_DIR = isProd ? '/tmp' : path.join(process.cwd(), 'data');
+const DB_FILE = path.join(process.cwd(), 'data', 'db.json');
+const USERS_FILE = path.join(process.cwd(), 'data', 'users.json');
 
-// Ensure DB exists
-async function ensureDb() {
+// --- Helper for FS ---
+async function readJson(filePath: string): Promise<any[]> {
     try {
-        await fs.access(DATA_DIR);
-    } catch {
-        await fs.mkdir(DATA_DIR, { recursive: true });
-    }
-
-    try {
-        await fs.access(DB_PATH);
-    } catch {
-        await fs.writeFile(DB_PATH, JSON.stringify([], null, 2));
-    }
-}
-
-export async function getRecords(): Promise<DARRecord[]> {
-    await ensureDb();
-    try {
-        const data = await fs.readFile(DB_PATH, 'utf-8');
+        const data = await fs.readFile(filePath, 'utf-8');
         return JSON.parse(data);
-    } catch (e) {
+    } catch {
         return [];
     }
 }
 
+async function writeJson(filePath: string, data: any[]) {
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, JSON.stringify(data, null, 2));
+}
+
+// --- RECORDS (Microsites) ---
+
+export async function getRecords(ownerAddress?: string): Promise<DARRecord[]> {
+    const conn = await dbConnect();
+
+    // MONGODB PATH
+    if (conn) {
+        try {
+            const query = ownerAddress ? { ownerAddress: ownerAddress.toLowerCase() } : {};
+            const docs = await Microsite.find(query).sort({ createdAt: -1 }).lean();
+            return docs.map((doc: any) => mapDocToRecord(doc));
+        } catch (e) {
+            console.error("Mongo fetch failed, falling back to FS:", e);
+        }
+    }
+
+    // FS FALLBACK
+    const records = await readJson(DB_FILE);
+    if (ownerAddress) {
+        return records.filter((r: DARRecord) => r.ownerAddress?.toLowerCase() === ownerAddress.toLowerCase());
+    }
+    return records;
+}
+
 export async function getRecord(id: string): Promise<DARRecord | null> {
-    const records = await getRecords();
-    return records.find(r => r.id === id) || null;
+    const conn = await dbConnect();
+
+    if (conn) {
+        try {
+            console.log(`Searching DB for ID: ${id}`);
+            const doc = await Microsite.findById(id).lean();
+            if (doc) {
+                console.log(`Found DB record for ID: ${id}`);
+                return mapDocToRecord(doc);
+            }
+            console.log(`No DB record found for ID: ${id}`);
+        } catch (e) {
+            console.error(`Error searching DB for ID: ${id}`, e);
+        }
+    }
+
+    console.log(`Falling back to FS for ID: ${id}`);
+    const records = await readJson(DB_FILE);
+    const record = records.find((r: DARRecord) => r.id === id) || null;
+    if (record) {
+        console.log(`Found FS record for ID: ${id}`);
+    } else {
+        console.log(`No FS record found for ID: ${id}`);
+    }
+    return record;
 }
 
 export async function saveRecord(record: DARRecord): Promise<void> {
-    const records = await getRecords();
-    const existingIndex = records.findIndex(r => r.id === record.id);
+    const conn = await dbConnect();
 
-    if (existingIndex >= 0) {
-        records[existingIndex] = record;
-    } else {
-        records.push(record);
+    // Logic to determine address/descriptor
+    let propertyAddress = "";
+    if (record.agentType === 'property') {
+        propertyAddress = (record.data as any)?.address;
+    } else if (record.agentType === 'lease') {
+        propertyAddress = (record.leaseData as any)?.tenantName;
+    } else if (record.agentType === 'podcast') {
+        propertyAddress = record.podcastData?.title || "Podcast Analysis";
     }
 
-    await fs.writeFile(DB_PATH, JSON.stringify(records, null, 2));
+    const updateData: any = {
+        ownerAddress: record.ownerAddress?.toLowerCase(),
+        propertyAddress: propertyAddress,
+        agentType: record.agentType || 'property',
+        data: record.agentType === 'lease' ? record.leaseData : (record.agentType === 'podcast' ? record.podcastData : record.data),
+        rawText: record.rawText,
+        payment: record.payment,
+        status: 'complete'
+    };
+
+    if (record.agentType === 'podcast') {
+        updateData.micrositeUrl = `/podcast/${record.id}`;
+    } else if (record.agentType === 'lease') {
+        updateData.micrositeUrl = `/lease/${record.id}`;
+    } else {
+        updateData.micrositeUrl = `/site/${record.id}`;
+    }
+
+    if (conn) {
+        try {
+            if (record.id && record.id.length === 24) {
+                await Microsite.findByIdAndUpdate(record.id, updateData, { upsert: true, new: true });
+            } else {
+                const newDoc = new Microsite(updateData);
+                await newDoc.save();
+                record.id = newDoc._id.toString();
+                // Update URL now that we have the ID
+                const finalUrl = record.agentType === 'lease' ? `/lease/${record.id}` : `/site/${record.id}`;
+                await Microsite.findByIdAndUpdate(record.id, { micrositeUrl: finalUrl });
+            }
+            return;
+        } catch (e) { console.error("Mongo save failed, using FS", e); }
+    }
+
+    // FS Save
+    const records = await readJson(DB_FILE);
+    if (record.id) {
+        const idx = records.findIndex((r: any) => r.id === record.id);
+        if (idx >= 0) {
+            records[idx] = { ...records[idx], ...updateData, id: record.id, projectId: record.projectId };
+        } else {
+            records.push({ ...updateData, id: record.id, projectId: record.projectId, createdAt: new Date().toISOString() });
+        }
+    } else {
+        record.id = Date.now().toString();
+        records.push({ ...updateData, id: record.id, projectId: record.projectId, createdAt: new Date().toISOString() });
+    }
+    await writeJson(DB_FILE, records);
+}
+
+export async function updateRecord(id: string, walletAddress: string, data: Partial<DARRecord>): Promise<boolean> {
+    const conn = await dbConnect();
+
+    const updateMap: any = {};
+    if (data.leaseData) updateMap.data = data.leaseData;
+    if (data.podcastData) updateMap.data = data.podcastData;
+    if (data.data) updateMap.data = data.data;
+    if (data.status) updateMap.status = data.status;
+
+    if (conn) {
+        try {
+            const query = { _id: id, ownerAddress: walletAddress.toLowerCase() };
+            const result = await Microsite.findOneAndUpdate(query, updateMap, { new: true });
+            return !!result;
+        } catch (e) {
+            console.error("Mongo updateRecord failed", e);
+        }
+    }
+
+    // FS Fallback
+    const records = await readJson(DB_FILE);
+    const idx = records.findIndex((r: any) => r.id === id && r.ownerAddress?.toLowerCase() === walletAddress.toLowerCase());
+    if (idx >= 0) {
+        records[idx] = { ...records[idx], ...updateMap };
+        await writeJson(DB_FILE, records);
+        return true;
+    }
+    return false;
+}
+
+// --- USERS ---
+
+export interface UserRecord {
+    walletAddress: string;
+    credits: number;
+    plan: string;
+}
+
+export async function getUser(walletAddress: string): Promise<UserRecord> {
+    const conn = await dbConnect();
+    if (conn) {
+        try {
+            let user = await User.findOne({ walletAddress: walletAddress.toLowerCase() });
+            if (!user) {
+                user = await User.create({ walletAddress: walletAddress.toLowerCase() });
+            }
+            return { walletAddress: user.walletAddress, credits: user.credits, plan: user.plan };
+        } catch (e) {
+            console.error("Mongo User fetch failed", e);
+        }
+    }
+
+    // FS Fallback
+    const users = await readJson(USERS_FILE);
+    let user = users.find((u: any) => u.walletAddress.toLowerCase() === walletAddress.toLowerCase());
+    if (!user) {
+        user = { walletAddress: walletAddress.toLowerCase(), credits: 2, plan: 'starter' };
+        users.push(user);
+        await writeJson(USERS_FILE, users);
+    }
+    return user;
+}
+
+export async function updateUserCredits(walletAddress: string, amount: number, plan?: string): Promise<UserRecord> {
+    const conn = await dbConnect();
+
+    if (conn) {
+        try {
+            const update: any = { $inc: { credits: amount } };
+            if (plan) update.$set = { plan };
+
+            const user = await User.findOneAndUpdate(
+                { walletAddress: walletAddress.toLowerCase() },
+                update,
+                { new: true, upsert: true }
+            );
+            return { walletAddress: user.walletAddress, credits: user.credits, plan: user.plan };
+        } catch (e) { console.error("Mongo User update failed", e); }
+    }
+
+    // FS Fallback
+    const users = await readJson(USERS_FILE);
+    const idx = users.findIndex((u: any) => u.walletAddress.toLowerCase() === walletAddress.toLowerCase());
+
+    let user;
+    if (idx >= 0) {
+        users[idx].credits = (users[idx].credits || 0) + amount;
+        if (plan) users[idx].plan = plan;
+        user = users[idx];
+    } else {
+        user = {
+            walletAddress: walletAddress.toLowerCase(),
+            credits: 2 + amount,
+            plan: plan || 'starter'
+        };
+        users.push(user);
+    }
+    await writeJson(USERS_FILE, users);
+    return user;
+}
+
+
+// --- PROJECTS ---
+
+const PROJECTS_FILE = path.join(process.cwd(), 'data', 'projects.json');
+
+export interface ProjectRecord {
+    id: string;
+    ownerAddress: string;
+    name: string;
+    address?: string;
+    createdAt: string;
+}
+
+export async function getProjects(ownerAddress: string): Promise<ProjectRecord[]> {
+    const conn = await dbConnect();
+
+    // Mongo
+    if (conn) {
+        try {
+            const { Project } = await import('./mongodb');
+            const docs = await Project.find({ ownerAddress: ownerAddress.toLowerCase() }).sort({ createdAt: -1 }).lean();
+            return docs.map((d: any) => ({
+                id: d._id.toString(),
+                ownerAddress: d.ownerAddress,
+                name: d.name,
+                address: d.address,
+                createdAt: d.createdAt.toISOString()
+            }));
+        } catch (e) { console.error("Mongo Project fetch failed", e); }
+    }
+
+    // FS
+    const projects = await readJson(PROJECTS_FILE);
+    return projects.filter((p: any) => p.ownerAddress.toLowerCase() === ownerAddress.toLowerCase());
+}
+
+export async function createProject(data: { ownerAddress: string, name: string, address?: string }): Promise<ProjectRecord> {
+    const conn = await dbConnect();
+
+    // Mongo
+    if (conn) {
+        try {
+            const { Project } = await import('./mongodb');
+            const newDoc = new Project({
+                ownerAddress: data.ownerAddress.toLowerCase(),
+                name: data.name,
+                address: data.address
+            });
+            await newDoc.save();
+            return {
+                id: newDoc._id.toString(),
+                ownerAddress: newDoc.ownerAddress,
+                name: newDoc.name,
+                address: newDoc.address,
+                createdAt: newDoc.createdAt.toISOString()
+            };
+        } catch (e) { console.error("Mongo Project create failed", e); }
+    }
+
+    // FS
+    const projects = await readJson(PROJECTS_FILE);
+    const newProject = {
+        id: Date.now().toString(), // Simple ID for FS
+        ownerAddress: data.ownerAddress.toLowerCase(),
+        name: data.name,
+        address: data.address,
+        createdAt: new Date().toISOString()
+    };
+    projects.push(newProject);
+    await writeJson(PROJECTS_FILE, projects);
+    return newProject;
+}
+
+export async function getProjectItems(projectId: string): Promise<DARRecord[]> {
+    const conn = await dbConnect();
+
+    // Mongo
+    if (conn) {
+        try {
+            const { Microsite } = await import('./mongodb');
+            // We use 'Microsite' model for DARRecords currently
+            const docs = await Microsite.find({ projectId }).sort({ createdAt: -1 }).lean();
+            return docs.map(mapDocToRecord);
+        } catch (e) {
+            console.error("Mongo item fetch failed", e);
+        }
+    }
+
+    // FS
+    // We need to scan ALL records in db.json for filtering
+    const allRecords = await getRecords();
+    return allRecords.filter(r => r.projectId === projectId);
+}
+
+
+
+export async function getProject(id: string): Promise<ProjectRecord | null> {
+    const conn = await dbConnect();
+    if (conn) {
+        try {
+            const { Project } = await import('./mongodb');
+            const doc = await Project.findById(id).lean();
+            if (doc) return {
+                id: doc._id.toString(),
+                ownerAddress: doc.ownerAddress,
+                name: doc.name,
+                address: doc.address,
+                createdAt: doc.createdAt.toISOString()
+            };
+        } catch { }
+    }
+
+    const projects = await readJson(PROJECTS_FILE);
+    return projects.find((p: any) => p.id === id) || null;
+}
+
+
+
+// --- UTILS ---
+function mapDocToRecord(doc: any): DARRecord {
+    const data = doc.data || {};
+    // Auto-detect lease if it has lease-specific fields but wrong agentType (recovery for old records)
+    let agentType = doc.agentType || (data.tenantName ? 'lease' : 'property');
+
+    return {
+        id: doc._id.toString(),
+        agentType: agentType,
+        projectId: doc.projectId,
+        ownerAddress: doc.ownerAddress,
+        data: (agentType === 'property' ? data : {}) as PropertyData,
+        leaseData: (agentType === 'lease' ? data : undefined) as LeaseData | undefined,
+        podcastData: (agentType === 'podcast' ? data : undefined) as PodcastData | undefined,
+        rawText: doc.rawText || "",
+        payment: doc.payment,
+        createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString()
+    } as DARRecord;
 }
 
 export async function clearRecords(): Promise<void> {
-    await ensureDb();
-    await fs.writeFile(DB_PATH, JSON.stringify([], null, 2));
+    const conn = await dbConnect();
+    if (conn) {
+        try {
+            const { Microsite, Project } = await import('./mongodb');
+            await Microsite.deleteMany({});
+            await Project.deleteMany({});
+        } catch (e) { console.error("Mongo clear failed", e); }
+    }
+    await writeJson(DB_FILE, []);
+    await writeJson(PROJECTS_FILE, []);
 }

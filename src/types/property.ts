@@ -19,25 +19,78 @@ export interface LeaseClause {
     title: string;
     value: string;
     description: string;
+    isFinancial?: boolean; // Tag for auto-extraction
+}
+
+export interface CashFlowItem {
+    period: number; // Month index (1-based)
+    date: string; // ISO Date
+    amount: number;
+    type: 'base_rent' | 'nnn' | 'sublease_income' | 'free_rent' | 'ti_allowance';
+}
+
+export interface RentStep {
+    startMonth: number;
+    endMonth: number;
+    amount: number; // Monthly amount
+    description: string;
+}
+
+export interface LeaseFinancials {
+    rentSchedule: RentStep[];
+    subleaseIncome: RentStep[]; // Income from subleases
+    freeRentMonths: number[]; // Indices of free rent months
+    improvementAllowance: number; // Tenant Improvement Allowance (Cash IN)
+    discountRate: number; // For PV calc (default 8%)
+    area: number; // sqft
+}
+
+export interface LeaseMetrics {
+    pv: number; // Present Value
+    ner: number; // Net Effective Rent per sqft/yr
+    totalObligation: number; // Total nominal rent
+    averageMonthlyRent: number;
 }
 
 export interface LeaseData {
     tenantName: string | null;
     landlordName: string | null;
+    address?: string; // Property address
     leaseStartDate: string | null;
     leaseEndDate: string | null;
-    monthlyRent: string | null;
+    monthlyRent: string | null; // Initial/Current Rent
     securityDeposit: string | null;
     clauses: LeaseClause[];
+
+    // Advanced Analytics Data
+    financials?: LeaseFinancials;
+    metrics?: LeaseMetrics;
+    cashFlows?: CashFlowItem[];
 }
 
-export type AgentType = 'property' | 'lease';
+export interface PodcastScriptSegment {
+    speaker: 'Alex' | 'Jamie';
+    text: string;
+}
+
+export interface PodcastData {
+    title: string;
+    summary: string;
+    script: PodcastScriptSegment[];
+    audioUrl?: string;
+}
+
+export type AgentType = 'property' | 'lease' | 'podcast';
 
 export interface DARRecord {
     id: string;
     agentType: AgentType; // Default 'property'
+    status?: 'draft' | 'pending' | 'complete';
+    projectId?: string; // Linked Project ID
     data: PropertyData; // For Property Agent
     leaseData?: LeaseData; // For Lease Agent
+    podcastData?: PodcastData; // For Podcast Agent
+    ownerAddress?: string; // Wallet address of the user who owns this record
     rawText: string;
     createdAt: string;
     payment?: {

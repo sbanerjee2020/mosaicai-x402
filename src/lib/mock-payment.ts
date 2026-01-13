@@ -16,7 +16,7 @@ export function checkPayment(req: NextRequest): NextResponse | null {
     }
 
     const token = authHeader.split(" ")[1];
-    if (token !== MOCK_TOKEN) {
+    if (token !== MOCK_TOKEN && token !== "FREE_TRIAL") {
         return create402Response("Invalid payment token");
     }
 

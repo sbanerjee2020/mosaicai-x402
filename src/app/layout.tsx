@@ -22,17 +22,31 @@ export const viewport = {
   initialScale: 1,
 };
 
+import { WalletProvider } from "@/context/WalletContext";
+import { ThemeProvider } from "@/components/ThemeProvider";
+
+// ... existing code ...
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
-        {children}
+        <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem
+            disableTransitionOnChange
+          >
+          <WalletProvider>
+              {children}
+          </WalletProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

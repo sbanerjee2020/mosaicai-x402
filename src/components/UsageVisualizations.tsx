@@ -23,12 +23,19 @@ const visualizations = [
     description: "Seamless agent-to-agent value transfer powered by the Google Agentic Payments protocol.",
     icon: "⚡",
     color: "purple"
+  },
+  {
+    title: "Audio Intelligence",
+    subtitle: "Podcast Agent",
+    description: "Convert property details into engaging, multi-speaker podcasts with native Gemini audio generation.",
+    icon: "🎙️",
+    color: "pink"
   }
 ];
 
 export default function UsageVisualizations() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl mt-12 mb-20">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl mt-12 mb-20">
       {visualizations.map((v, i) => (
         <motion.div
           key={i}

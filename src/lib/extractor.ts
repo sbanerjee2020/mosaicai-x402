@@ -1,12 +1,18 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { DARRecord, PropertyData } from "@/types/property";
+import { DARRecord, PropertyData, AgentType } from "@/types/property";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
+function generateObjectId() {
+    return Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+}
 
-export async function extractDataFromDocument(files: File[], agentType: 'property' | 'lease' = 'property'): Promise<DARRecord> {
+export async function extractDataFromDocument(files: File[], agentType: AgentType = 'property'): Promise<DARRecord> {
     if (agentType === 'lease') {
         return extractLeaseData(files);
+    }
+    if (agentType === 'podcast') {
+        return extractPodcastData(files);
     }
     return extractPropertyData(files);
 }
@@ -195,5 +201,76 @@ async function extractLeaseData(files: File[]): Promise<DARRecord> {
     } catch (error: any) {
         console.error("Gemini Lease Extraction Error:", error);
         throw new Error(error.message || "Failed to extract lease data");
+    }
+}
+async function extractPodcastData(files: File[]): Promise<DARRecord> {
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" }); // Using 1.5 Flash for speed
+    const prompt = `
+    You are an expert real estate podcast producer and scriptwriter.
+    Create a highly engaging 2-person podcast script based on the provided real estate document(s).
+    
+    Cast:
+    - Alex: The charismatic host who asks insightful questions and guides the conversation.
+    - Jamie: The seasoned real estate market expert who provides deep analysis and data-driven insights.
+    
+    Structure:
+    1. Hook: Start with a catchy intro about why this specific property or document is interesting.
+    2. Deep Dive: Discuss the key details, financials, and implications.
+    3. Takeaway: End with a "why it matters" summary.
+    
+    Tone: Professional, conversational, and energetic.
+
+    Return ONLY raw JSON matching this schema:
+    {
+      "title": "A catchy title for the episode",
+      "summary": "A brief overview of the discussion",
+      "script": [
+          { "speaker": "Alex" | "Jamie", "text": "The dialogue line content" }
+      ]
+    }
+    `;
+
+    try {
+        const parts = await Promise.all(
+            files.map(async (file) => {
+                const buffer = Buffer.from(await file.arrayBuffer());
+                const mimeType = file.type || (file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg");
+                return {
+                    inlineData: {
+                        data: buffer.toString("base64"),
+                        mimeType
+                    }
+                };
+            })
+        );
+
+        const result = await model.generateContent([prompt, ...parts]);
+        const response = await result.response;
+        let text = response.text();
+
+        text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+        const data: any = JSON.parse(text);
+
+        return {
+            id: crypto.randomUUID(),
+            agentType: 'podcast',
+            data: {
+                address: data.title || "Podcast Analysis",
+                price: null, currency: "USD", description: data.summary || "Real Estate Podcast",
+                bedrooms: null, bathrooms: null, sqft: null,
+                imageUrl: null, images: [], agentName: null, agentContact: null,
+                features: [], investmentHighlights: [], propertyFacts: {}
+            },
+            podcastData: {
+                title: data.title || "Real Estate Deep Dive",
+                summary: data.summary || "",
+                script: data.script || []
+            },
+            rawText: text,
+            createdAt: new Date().toISOString(),
+        };
+    } catch (error: any) {
+        console.error("Gemini Podcast Extraction Error:", error);
+        throw new Error(error.message || "Failed to generate podcast script");
     }
 }
