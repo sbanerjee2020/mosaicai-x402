@@ -81,6 +81,7 @@ function PropertyDetailContent() {
     // Payment State
     const [showPayment, setShowPayment] = useState(false);
     const [paymentPrice, setPaymentPrice] = useState("0.00");
+    const [isDragging, setIsDragging] = useState(false);
 
     // Fetch Items
     useEffect(() => {
@@ -96,6 +97,29 @@ function PropertyDetailContent() {
         if (e.target.files) setFiles(Array.from(e.target.files));
         setUploadStatus("idle");
         setUploadStep(0);
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+    };
+
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            setFiles(Array.from(e.dataTransfer.files));
+            setUploadStatus("idle");
+            setUploadStep(0);
+        }
     };
 
     const simulateProgress = () => {
@@ -232,7 +256,13 @@ function PropertyDetailContent() {
                                 {activeTab === 'marketing' ? "Create Offering Memorandum" : "Analyze New Lease"}
                             </h3>
                             
-                            <div className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${activeTab === 'marketing' ? 'border-blue-900/50 bg-blue-900/10' : 'border-green-900/50 bg-green-900/10'}`}>
+                            <div 
+                                onDragOver={handleDragOver}
+                                onDragLeave={handleDragLeave}
+                                onDrop={handleDrop}
+                                className={`border-2 border-dashed rounded-xl p-8 text-center transition-all ${
+                                isDragging ? 'border-indigo-500 bg-indigo-500/10 scale-[1.02]' : 
+                                activeTab === 'marketing' ? 'border-blue-900/50 bg-blue-900/10' : 'border-green-900/50 bg-green-900/10'}`}>
                                 <input type="file" id="uploadInput" className="hidden" multiple onChange={handleFileChange} />
                                 <label htmlFor="uploadInput" className="cursor-pointer block">
                                     <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3 ${activeTab === 'marketing' ? 'bg-blue-500/20 text-blue-400' : 'bg-green-500/20 text-green-400'}`}>

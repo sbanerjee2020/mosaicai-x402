@@ -138,7 +138,7 @@ export function analyzeLease(data: LeaseData): LeaseData {
             freeRentMonths: [],
             improvementAllowance: 0,
             discountRate: DEFAULT_DISCOUNT_RATE,
-            area: 1000
+            area: 0
         };
     }
 

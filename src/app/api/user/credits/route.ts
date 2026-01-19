@@ -14,7 +14,9 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json({
             credits: user.credits,
-            plan: user.plan
+            plan: user.plan,
+            transactions: user.transactions || [],
+            processedPayments: user.processedPayments || []
         });
 
     } catch (error: any) {
@@ -25,15 +27,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
     try {
-        const { walletAddress, amount, plan } = await req.json();
+        const { walletAddress, amount, plan, paymentId } = await req.json();
 
         if (!walletAddress || amount === undefined) {
             return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
         }
 
-        console.log(`Updating credits for ${walletAddress}: +${amount}`);
+        console.log(`Updating credits for ${walletAddress}: +${amount}${paymentId ? ` (Payment: ${paymentId})` : ""}`);
 
-        const user = await updateUserCredits(walletAddress, amount, plan);
+        const user = await updateUserCredits(walletAddress, amount, plan, paymentId);
 
         console.log(`New balance for ${walletAddress}: ${user.credits}`);
 

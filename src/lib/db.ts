@@ -75,6 +75,7 @@ export async function getRecord(id: string): Promise<DARRecord | null> {
 }
 
 export async function saveRecord(record: DARRecord): Promise<void> {
+    console.log(`[DB] Saving Record ${record.id} with data:`, JSON.stringify(record.data));
     const conn = await dbConnect();
 
     // Logic to determine address/descriptor
@@ -173,6 +174,14 @@ export interface UserRecord {
     walletAddress: string;
     credits: number;
     plan: string;
+    transactions?: {
+        type: 'spend' | 'recharge';
+        amount: number;
+        description: string;
+        date: string;
+        metadata?: any;
+    }[];
+    processedPayments?: string[];
 }
 
 export async function getUser(walletAddress: string): Promise<UserRecord> {
@@ -183,7 +192,13 @@ export async function getUser(walletAddress: string): Promise<UserRecord> {
             if (!user) {
                 user = await User.create({ walletAddress: walletAddress.toLowerCase() });
             }
-            return { walletAddress: user.walletAddress, credits: user.credits, plan: user.plan };
+            return {
+                walletAddress: user.walletAddress,
+                credits: user.credits,
+                plan: user.plan,
+                transactions: user.transactions || [],
+                processedPayments: user.processedPayments || []
+            };
         } catch (e) {
             console.error("Mongo User fetch failed", e);
         }
@@ -193,44 +208,98 @@ export async function getUser(walletAddress: string): Promise<UserRecord> {
     const users = await readJson(USERS_FILE);
     let user = users.find((u: any) => u.walletAddress.toLowerCase() === walletAddress.toLowerCase());
     if (!user) {
-        user = { walletAddress: walletAddress.toLowerCase(), credits: 2, plan: 'starter' };
+        user = { walletAddress: walletAddress.toLowerCase(), credits: 2, plan: 'starter', transactions: [] };
         users.push(user);
         await writeJson(USERS_FILE, users);
     }
     return user;
 }
 
-export async function updateUserCredits(walletAddress: string, amount: number, plan?: string): Promise<UserRecord> {
+export async function updateUserCredits(walletAddress: string, amount: number, plan?: string, paymentId?: string): Promise<UserRecord> {
     const conn = await dbConnect();
+    const isRecharge = amount > 0;
+    const type = isRecharge ? 'recharge' : 'spend';
+    const description = isRecharge ? (paymentId ? `Credit Purchase` : `System Top-up`) : `Service Usage`;
+
+    const newTransaction = {
+        type,
+        amount: Math.abs(amount),
+        description,
+        date: new Date(),
+        metadata: { paymentId }
+    };
 
     if (conn) {
         try {
-            const update: any = { $inc: { credits: amount } };
+            // Check if payment was already processed
+            if (paymentId) {
+                const existingUser = await User.findOne({
+                    walletAddress: walletAddress.toLowerCase(),
+                    processedPayments: paymentId
+                });
+                if (existingUser) {
+                    console.log(`Payment ${paymentId} already processed for ${walletAddress}. Skipping.`);
+                    return {
+                        walletAddress: existingUser.walletAddress,
+                        credits: existingUser.credits,
+                        plan: existingUser.plan,
+                        transactions: existingUser.transactions || [],
+                        processedPayments: existingUser.processedPayments || []
+                    };
+                }
+            }
+
+            const update: any = {
+                $inc: { credits: amount },
+                $push: { transactions: newTransaction }
+            };
+
             if (plan) update.$set = { plan };
+            if (paymentId) update.$addToSet = { processedPayments: paymentId };
 
             const user = await User.findOneAndUpdate(
                 { walletAddress: walletAddress.toLowerCase() },
                 update,
                 { new: true, upsert: true }
             );
-            return { walletAddress: user.walletAddress, credits: user.credits, plan: user.plan };
+            return {
+                walletAddress: user.walletAddress,
+                credits: user.credits,
+                plan: user.plan,
+                transactions: user.transactions || []
+            };
         } catch (e) { console.error("Mongo User update failed", e); }
     }
 
-    // FS Fallback
+    // FS Fallback (Minimal implementation for FS)
     const users = await readJson(USERS_FILE);
     const idx = users.findIndex((u: any) => u.walletAddress.toLowerCase() === walletAddress.toLowerCase());
 
     let user;
     if (idx >= 0) {
+        // Idempotency check for FS
+        if (paymentId && users[idx].processedPayments?.includes(paymentId)) {
+            return users[idx];
+        }
+
         users[idx].credits = (users[idx].credits || 0) + amount;
         if (plan) users[idx].plan = plan;
+        if (paymentId) {
+            users[idx].processedPayments = [...(users[idx].processedPayments || []), paymentId];
+        }
+
+        // Add transaction to FS
+        if (!users[idx].transactions) users[idx].transactions = [];
+        users[idx].transactions.push(newTransaction);
+
         user = users[idx];
     } else {
         user = {
             walletAddress: walletAddress.toLowerCase(),
             credits: 2 + amount,
-            plan: plan || 'starter'
+            plan: plan || 'starter',
+            processedPayments: paymentId ? [paymentId] : [],
+            transactions: [newTransaction]
         };
         users.push(user);
     }

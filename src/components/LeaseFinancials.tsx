@@ -68,14 +68,6 @@ export default function LeaseFinancialsView({ data }: { data: LeaseData }) {
                 <KPICard title="Avg Monthly" value={formatCurrency(m.averageMonthlyRent)} subtitle="Straight Line" delay={0.3} />
             </div>
 
-            {/* Charts Section */}
-            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-6">
-                <h3 className="text-lg font-bold text-white mb-2">Cash Flow Projection</h3>
-                <p className="text-sm text-zinc-500 mb-4">Annualized cash outflows including base rent, escalations, and concessions.</p>
-                <div className="mt-4">
-                   <BarChart data={data.cashFlows} />
-                </div>
-            </div>
 
             {/* Rent Schedule Table */}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden">

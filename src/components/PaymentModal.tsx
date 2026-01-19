@@ -12,6 +12,8 @@ interface PaymentModalProps {
   onSuccess: (token: string) => void;
   onCancel: () => void;
   price: string;
+  creditsToBuy?: number;
+  taskId?: string; // Optional taskId for direct payment flow
 }
 
 // Environment Variables
@@ -50,6 +52,9 @@ const CheckoutForm = ({ amount, clientSecret, onSuccess, onError }: { amount: st
         const { error, paymentIntent } = await stripe.confirmPayment({
             elements,
             redirect: "if_required",
+            confirmParams: { 
+                return_url: window.location.origin + "/payment-success" 
+            },
         });
 
         if (error) {
@@ -60,7 +65,7 @@ const CheckoutForm = ({ amount, clientSecret, onSuccess, onError }: { amount: st
                  onSuccess("test_bypass_" + Date.now());
             }, 2000);
         } else if (paymentIntent && paymentIntent.status === "succeeded") {
-             onSuccess("stripe_" + paymentIntent.id);
+             onSuccess(paymentIntent.id); // Just pass the ID
         } else {
              onError("Payment incomplete.");
              // Also bypass here for safety in testing
@@ -106,6 +111,8 @@ export default function PaymentModal({
   onSuccess,
   onCancel,
   price,
+  creditsToBuy = 0,
+  taskId,
 }: PaymentModalProps) {
   const { address: wallet, chainId, refreshCredits, refreshBalance, credits } = useWallet();
   const [status, setStatus] = useState<"negotiating" | "paying" | "verified" | "delivering">("negotiating");
@@ -129,7 +136,16 @@ export default function PaymentModal({
         fetch("/api/stripe/payment-intent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ amount: price, currency: "usd" }),
+            body: JSON.stringify({ 
+                amount: price, 
+                currency: "usd",
+                metadata: {
+                    walletAddress: wallet,
+                    creditsToBuy: creditsToBuy.toString(),
+                    taskId: taskId || "",
+                    paymentMode: taskId ? "task" : "recharge"
+                }
+            }),
         })
         .then(res => res.json())
         .then(data => {
@@ -157,24 +173,27 @@ export default function PaymentModal({
       setStatus("verified");
       setClientSecret(null);
       
-      // Top-up Credits
-      if (wallet) {
+      // Top-up Credits if requested
+      if (wallet && creditsToBuy > 0) {
+          console.log(`[PAYMENT] Crediting ${creditsToBuy} to ${wallet} (Payment: ${txId})`);
           await fetch("/api/user/credits", {
               method: "POST",
               body: JSON.stringify({ 
                   walletAddress: wallet, 
-                  amount: 50, // Standard Pro Pack
-                  plan: 'pro' 
+                  amount: creditsToBuy,
+                  plan: 'recharge',
+                  paymentId: txId
               })
           });
           await refreshCredits(); // Update UI immediately
           await refreshBalance(); // Update ETH balance too
       }
 
+      // Restore animation for UX: 0.5s verified -> 0.5s delivering -> close
       setTimeout(() => {
            setStatus("delivering");
-           setTimeout(() => onSuccess(txId), 1500);
-      }, 1000);
+           setTimeout(() => onSuccess(txId), 500);
+      }, 500);
   };
 
   const handlePayCrypto = async () => {
@@ -208,26 +227,26 @@ export default function PaymentModal({
         console.log("Tx:", tx.hash);
         setStatus("verified");
         
-        // Top-up Credits
-        if (wallet) {
-             console.log("Crypto Payment Success. Adding credits...");
+        // Top-up Credits if requested
+        if (wallet && creditsToBuy > 0) {
+             console.log(`[PAYMENT] Crypto Success. Crediting ${creditsToBuy}...`);
              await fetch("/api/user/credits", {
                  method: "POST",
                  body: JSON.stringify({ 
                      walletAddress: wallet, 
-                     amount: 0, // Standard Pro Pack
-                     plan: 'pro' 
+                     amount: creditsToBuy,
+                     plan: 'recharge' 
                  })
              });
-             console.log("Credits added. Refreshing UI...");
              await refreshCredits();
              await refreshBalance();
         }
 
+        // Restore animation: 0.5s verified -> close
         setTimeout(() => {
              setStatus("delivering");
-             setTimeout(() => onSuccess(tx.hash), 1500);
-        }, 1500);
+             setTimeout(() => onSuccess(tx.hash), 500);
+        }, 500);
 
     } catch (err: any) {
         console.error(err);

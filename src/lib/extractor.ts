@@ -28,6 +28,7 @@ export async function extractDataFromDocument(files: FileData[], agentType: Agen
 
 async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
+    console.log(`[PropertyExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert real estate analyst. 
     Analyze the provided property document(s) (PDFs, Images) and extract the following structured data.
@@ -107,13 +108,14 @@ async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
 
 async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
+    console.log(`[LeaseExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert legal lease analyst.
     Analyze the provided commercial/residential lease document(s) (PDFs or Images) and extract the following structured data.
 
     1. Tenant & Landlord Names.
     2. Lease Dates: Start, End.
-    3. Financials: Monthly Rent, Security Deposit.
+    3. Financials: Monthly Rent, Security Deposit, and **Lease Area (Square Footage)**.
     4. Clauses: Extract ALL important clauses with their Title, specific Value/Limit (if any), and a brief Description/Excerpt. Focus on:
        - Termination Options
        - Renewal Options
@@ -130,6 +132,7 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
       "leaseEndDate": string | null,
       "monthlyRent": string | null,
       "securityDeposit": string | null,
+      "areaSqft": number | null,
       "clauses": [
           { "title": string, "value": string, "description": string }
       ]
@@ -200,7 +203,15 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
                 leaseEndDate: data.leaseEndDate || null,
                 monthlyRent: data.monthlyRent || null,
                 securityDeposit: data.securityDeposit || null,
-                clauses: data.clauses || []
+                clauses: data.clauses || [],
+                financials: {
+                    rentSchedule: [],
+                    subleaseIncome: [],
+                    freeRentMonths: [],
+                    improvementAllowance: 0,
+                    discountRate: 0.08,
+                    area: data.areaSqft || 0
+                }
             },
             rawText: text,
             createdAt: new Date().toISOString(),
@@ -211,7 +222,8 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
     }
 }
 async function extractPodcastData(files: FileData[]): Promise<DARRecord> {
-    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" }); // Using 1.5 Flash for speed
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
+    console.log(`[PodcastExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert real estate podcast producer and scriptwriter.
     Create a highly engaging 2-person podcast script based on the provided real estate document(s).

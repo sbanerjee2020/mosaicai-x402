@@ -18,7 +18,7 @@ export default function LeaseReportPage() {
     const id = params.id as string;
     
     const [record, setRecord] = useState<DARRecord | null>(null);
-    const [activeTab, setActiveTab] = useState<"abstract" | "financials" | "scenarios">("abstract");
+    const [activeTab, setActiveTab] = useState<"abstract" | "financials">("abstract");
     const [loading, setLoading] = useState(true);
     const [analyzedData, setAnalyzedData] = useState<any>(null);
     const [isEditing, setIsEditing] = useState(false);
@@ -124,13 +124,10 @@ export default function LeaseReportPage() {
                             <TabButton active={activeTab === "abstract"} onClick={() => setActiveTab("abstract")}>
                                 📄 Abstract
                             </TabButton>
-                            <TabButton active={activeTab === "financials"} onClick={() => setActiveTab("financials")}>
-                                 📊 Financials
-                            </TabButton>
-                            <TabButton active={activeTab === "scenarios"} onClick={() => setActiveTab("scenarios")}>
-                                 🧪 Scenarios
-                            </TabButton>
-                        </div>
+                             <TabButton active={activeTab === "financials"} onClick={() => setActiveTab("financials")}>
+                                  📊 Financials
+                             </TabButton>
+                         </div>
                         
                         {isEditing ? (
                             <button 
@@ -261,17 +258,6 @@ export default function LeaseReportPage() {
                     <LeaseFinancialsView data={analyzedData} />
                 )}
 
-                {activeTab === "scenarios" && (
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        <div className="lg:col-span-1">
-                            <ScenarioBuilder originalData={record.leaseData} onUpdate={handleScenarioUpdate} />
-                        </div>
-                        <div className="lg:col-span-2">
-                             <h3 className="text-zinc-500 font-bold uppercase tracking-wider text-xs mb-4">Live Impact Analysis</h3>
-                             <LeaseFinancialsView data={analyzedData} />
-                        </div>
-                    </div>
-                )}
             </main>
         </div>
     );

@@ -1,21 +1,25 @@
-export function calculatePrice(fileSize: number): string {
-    // Target Price Logic
-    // User wants ~0.0001 ETH.
-    // 1 USD approx 0.0003 ETH.
-    // So Price USD should be around $0.33 to get 0.0001 ETH.
-    const minPrice = 0.33;
-    const maxPrice = 0.66; // 0.0002 ETH max
-    const minSize = 1024 * 1024; // 1MB
-    const maxSize = 10 * 1024 * 1024; // 10MB
+export type AgentType = 'property' | 'lease' | 'podcast';
 
-    if (fileSize <= minSize) return minPrice.toFixed(2);
-    if (fileSize >= maxSize) return maxPrice.toFixed(2);
+export function calculatePrice(fileSize: number, agentType: AgentType = 'property'): string {
+    // Professional Tier Base Rates
+    const baseRates: Record<AgentType, number> = {
+        'lease': 10,
+        'podcast': 20,
+        'property': 30 // Marketing Suite
+    };
 
-    // Linear Interpolation
-    const ratio = (fileSize - minSize) / (maxSize - minSize);
-    const priceUSD = minPrice + ratio * (maxPrice - minPrice);
+    const basePrice = baseRates[agentType] || 10;
 
-    // Scale to credits (1 USD = 100 Credits)
-    const credits = Math.ceil(priceUSD * 100);
-    return credits.toString();
+    // Scaling Logic: 5MB Base Limit.
+    // For every 1MB beyond 5MB, add 2 credits.
+    const limitBytes = 5 * 1024 * 1024;
+    let finalCredits = basePrice;
+
+    if (fileSize > limitBytes) {
+        const extraBytes = fileSize - limitBytes;
+        const extraMB = Math.ceil(extraBytes / (1024 * 1024));
+        finalCredits += (extraMB * 2);
+    }
+
+    return finalCredits.toString();
 }

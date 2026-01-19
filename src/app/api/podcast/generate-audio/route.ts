@@ -1,10 +1,6 @@
-
-/** Podcast Audio Generation API */
 import { NextRequest, NextResponse } from "next/server";
 import { getRecord, updateRecord } from "@/lib/db";
 import { generatePodcastAudio } from "@/lib/tts";
-import fs from 'fs';
-import path from 'path';
 
 export async function POST(req: NextRequest) {
     try {
@@ -17,7 +13,6 @@ export async function POST(req: NextRequest) {
         }
 
         const record = await getRecord(id);
-
         const storedAddress = record?.ownerAddress?.toLowerCase();
         const incomingAddress = walletAddress.toLowerCase();
 
@@ -39,22 +34,12 @@ export async function POST(req: NextRequest) {
         console.log(`[AUDIO_GEN] Generating audio for record: ${id}`);
         const audioBuffer = await generatePodcastAudio(record.podcastData.script);
 
-        // 2. Save to Local Filesystem (public/audio)
+        // 2. Upload to GCS (replaces local storage)
+        const { uploadFileToGCS } = await import("@/lib/storage");
         const filename = `podcast-${id}.wav`;
-        const audioDir = path.join(process.cwd(), 'public', 'audio');
 
-        // Ensure directory exists
-        if (!fs.existsSync(audioDir)) {
-            fs.mkdirSync(audioDir, { recursive: true });
-        }
-
-        const filePath = path.join(audioDir, filename);
-        console.log(`[AUDIO_GEN] Saving locally to: ${filePath}`);
-
-        fs.writeFileSync(filePath, audioBuffer);
-
-        // The URL is relative to the public domain
-        const audioUrl = `/audio/${filename}`;
+        console.log(`[AUDIO_GEN] Uploading to GCS: ${filename} (Folder: ${walletAddress})`);
+        const audioUrl = await uploadFileToGCS(audioBuffer, filename, "audio/wav", walletAddress);
 
         // 3. Update Record in DB
         console.log(`[AUDIO_GEN] Updating record with audioUrl: ${audioUrl}`);

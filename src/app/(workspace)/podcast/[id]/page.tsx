@@ -18,6 +18,9 @@ export default function PodcastViewPage({ params }: { params: Promise<{ id: stri
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
+    const [volume, setVolume] = useState(1);
+    const [showVolumeSlider, setShowVolumeSlider] = useState(false);
+    const [isSharing, setIsSharing] = useState(false);
     
     const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -100,6 +103,41 @@ export default function PodcastViewPage({ params }: { params: Promise<{ id: stri
             audioRef.current.play();
         }
         setIsPlaying(!isPlaying);
+    };
+
+    const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const val = parseFloat(e.target.value);
+        setVolume(val);
+        if (audioRef.current) {
+            audioRef.current.volume = val;
+        }
+    };
+
+    const handleShare = async () => {
+        if (isSharing) return;
+        
+        const shareData = {
+            title: podcastData?.title || 'Mosaic AI Podcast',
+            text: podcastData?.summary || 'Check out this agentic analysis podcast!',
+            url: window.location.href,
+        };
+
+        setIsSharing(true);
+        try {
+            if (navigator.share) {
+                await navigator.share(shareData);
+            } else {
+                await navigator.clipboard.writeText(window.location.href);
+                alert("Link copied to clipboard!");
+            }
+        } catch (err: any) {
+            // Only log if it's not a user cancellation
+            if (err.name !== 'AbortError') {
+                console.error("Share failed", err);
+            }
+        } finally {
+            setIsSharing(false);
+        }
     };
 
     if (loading) {
@@ -218,11 +256,39 @@ export default function PodcastViewPage({ params }: { params: Promise<{ id: stri
                                 </div>
 
                                 <div className="hidden md:flex items-center gap-4 text-zinc-400">
-                                    <Volume2 className="w-5 h-5" />
+                                    <div 
+                                        className="relative flex items-center gap-2 group"
+                                        onMouseEnter={() => setShowVolumeSlider(true)}
+                                        onMouseLeave={() => setShowVolumeSlider(false)}
+                                    >
+                                        <Volume2 
+                                            className="w-5 h-5 cursor-pointer hover:text-white transition-colors" 
+                                            onClick={() => setVolume(volume === 0 ? 1 : 0)}
+                                        />
+                                        <div className={`overflow-hidden transition-all duration-300 flex items-center ${showVolumeSlider ? 'w-24 opacity-100' : 'w-0 opacity-0'}`}>
+                                            <input 
+                                                type="range" 
+                                                min="0" 
+                                                max="1" 
+                                                step="0.01" 
+                                                value={volume} 
+                                                onChange={handleVolumeChange}
+                                                className="w-20 h-1 bg-zinc-800 rounded-full appearance-none cursor-pointer accent-purple-500"
+                                            />
+                                        </div>
+                                    </div>
+                                    
                                     <a href={podcastData.audioUrl} download className="hover:text-white transition-colors">
                                         <Download className="w-5 h-5" />
                                     </a>
-                                    <Share2 className="w-5 h-5 cursor-pointer hover:text-white" />
+                                    
+                                    <button 
+                                        onClick={handleShare} 
+                                        disabled={isSharing}
+                                        className="hover:text-white transition-colors disabled:opacity-50"
+                                    >
+                                        <Share2 className={`w-5 h-5 ${isSharing ? 'animate-pulse' : ''}`} />
+                                    </button>
                                 </div>
                             </div>
                         )}

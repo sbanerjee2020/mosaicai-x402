@@ -5,12 +5,9 @@ import { extractDataFromDocument, FileData } from "@/lib/extractor";
 import { AgentType, DARRecord } from "@/types/property";
 import { saveRecord, updateRecord } from "@/lib/db";
 import { calculatePrice } from "@/lib/pricing";
-import { generatePodcastAudio } from "@/lib/tts";
-import fs from 'fs';
-import path from 'path';
 
 // --- Background Processor ---
-async function processInBackground(
+export async function processInBackground(
     taskId: string,
     files: FileData[],
     agentType: AgentType,
@@ -61,22 +58,19 @@ async function processInBackground(
         if (agentType === 'podcast' && darRecord.podcastData?.script) {
             console.log(`[ASYNC] Generating Audio for Podcast: ${taskId}`);
             try {
+                const { generatePodcastAudio } = await import("@/lib/tts");
+                const { uploadFileToGCS } = await import("@/lib/storage");
+
                 const audioBuffer = await generatePodcastAudio(darRecord.podcastData.script);
                 const filename = `podcast-${taskId}.wav`;
-                const audioDir = path.join(process.cwd(), 'public', 'audio');
 
-                if (!fs.existsSync(audioDir)) {
-                    fs.mkdirSync(audioDir, { recursive: true });
-                }
+                // Upload to GCS using ownerAddress as folder
+                const audioUrl = await uploadFileToGCS(audioBuffer, filename, "audio/wav", ownerAddress);
 
-                const filePath = path.join(audioDir, filename);
-                fs.writeFileSync(filePath, audioBuffer);
-
-                darRecord.podcastData.audioUrl = `/audio/${filename}`;
-                console.log(`[ASYNC] Audio Ready for Podcast: ${taskId} -> ${darRecord.podcastData.audioUrl}`);
+                darRecord.podcastData.audioUrl = audioUrl;
+                console.log(`[ASYNC] GCS Audio Ready for Podcast: ${taskId} -> ${audioUrl}`);
             } catch (audioErr) {
                 console.error(`[ASYNC] Audio Generation Failed for ${taskId}:`, audioErr);
-                // We still save the record even if audio fails, it just won't have audioUrl
             }
         }
 
@@ -85,110 +79,120 @@ async function processInBackground(
 
     } catch (error: any) {
         console.error(`[ASYNC] Task ${taskId} FAILED:`, error);
-        // Update status to failed
-        const failRecord: any = {
-            id: taskId,
-            agentType,
-            ownerAddress,
-            status: 'failed',
-            data: { error: error.message },
-            createdAt: new Date().toISOString()
-        };
-        await saveRecord(failRecord);
+        // Robust update to failed status without wiping previous data
+        try {
+            const { getRecord, saveRecord } = await import("@/lib/db");
+            const existing = await getRecord(taskId);
+            if (existing) {
+                existing.status = 'failed';
+                (existing.data as any).error = error.message;
+                await saveRecord(existing);
+                console.log(`[ASYNC] Updated status to FAILED for ${taskId}`);
+            }
+        } catch (e) {
+            console.error(`[ASYNC] Critical error updating failure status for ${taskId}:`, e);
+        }
     }
 }
 
 
 export async function POST(req: NextRequest) {
-    // 1. Calculate Price based on Content-Length (Total)
-    const contentLength = parseInt(req.headers.get("content-length") || "0", 10);
-    const price = calculatePrice(contentLength || 1024 * 1024);
-
-    // 2. Check x402 Payment
-    const authHeader = req.headers.get("Authorization");
-    const walletAddress = req.headers.get("x-wallet-address") || undefined;
-
-    // Allow standard x402 payment OR special "FREE_TRIAL" token
-    const isPaid = (authHeader?.startsWith("x402 0x") && authHeader.length > 10) ||
-        (authHeader === "x402 FREE_TRIAL");
-
-    const merchantWallet = process.env.NEXT_PUBLIC_CRE_MERCHANT_ADDRESS || process.env.NEXT_PUBLIC_RECEIVER_WALLET;
-
-    if (!isPaid) {
-        return new NextResponse(JSON.stringify({ error: "Payment Required" }), {
-            status: 402,
-            headers: {
-                "WWW-Authenticate": `x402 realm="AgenticService", price="${price}", currency="Credits", wallet="${merchantWallet}"`,
-                "Content-Type": "application/json",
-            },
-        });
-    }
-
-    // 3. Process Upload (Multiple Files)
     try {
         const formData = await req.formData();
         const allFiles = formData.getAll("file") as File[];
+        const agentType = (formData.get("agentType") as AgentType) || "property";
+        const projectId = formData.get("projectId") as string | null;
 
         if (allFiles.length === 0) {
             return NextResponse.json({ error: "No files provided" }, { status: 400 });
         }
 
-        const agentType = (formData.get("agentType") as AgentType) || "property";
-        const projectId = formData.get("projectId") as string | null;
+        // 1. Calculate Price
+        const contentLength = parseInt(req.headers.get("content-length") || "0", 10);
+        const price = calculatePrice(contentLength || 1024 * 1024, agentType);
 
-        // 3a. Pre-process files into memory (Buffer) for async handoff
+        // 2. Prepare Context
+        const walletAddress = req.headers.get("x-wallet-address") || undefined;
+        const merchantWallet = process.env.NEXT_PUBLIC_CRE_MERCHANT_ADDRESS || process.env.NEXT_PUBLIC_RECEIVER_WALLET;
+
+        // 3. Persist Files to GCS (Always do this to support redirect flow)
         const fileDataArray: FileData[] = [];
         const savedImageUrls: string[] = [];
+        const gcsFilePaths: string[] = [];
 
-        // Lazy import storage
         const { uploadFileToGCS } = await import("@/lib/storage");
 
         for (const file of allFiles) {
             const buffer = Buffer.from(await file.arrayBuffer());
             const mimeType = file.type || "application/octet-stream";
 
-            // Keep strictly strictly consistent FileData
-            fileDataArray.push({
-                name: file.name,
-                type: mimeType,
-                buffer: buffer
-            });
+            fileDataArray.push({ name: file.name, type: mimeType, buffer });
 
-            // Also Upload Images Sync (so we have URLs ready)
-            if (mimeType.startsWith("image/")) {
-                const extension = mimeType.split("/")[1] || "bin";
-                const filename = `${crypto.randomUUID()}.${extension}`;
-                try {
-                    const publicUrl = await uploadFileToGCS(buffer, filename, mimeType);
-                    savedImageUrls.push(publicUrl);
-                } catch (e) { console.error("GCS Upload failed", e); }
-            }
+            const filename = `${crypto.randomUUID()}-${file.name}`;
+            try {
+                console.log(`[UPLOAD] Processing file ${file.name}...`);
+                const publicUrl = await uploadFileToGCS(buffer, filename, mimeType, walletAddress || undefined);
+                console.log(`[UPLOAD] File saved to: ${publicUrl}`);
+                gcsFilePaths.push(publicUrl);
+                if (mimeType.startsWith("image/")) savedImageUrls.push(publicUrl);
+            } catch (e) { console.error("[UPLOAD] GCS failed, using local fallback path if returned.", e); }
         }
 
-        // 4. Create Placeholder Task Record
-        const taskId = crypto.randomUUID(); // Pre-generate ID
+        if (gcsFilePaths.length === 0 && allFiles.length > 0) {
+            throw new Error("Failed to persist any files to storage (GCS and Local both failed)");
+        }
+
+        // 4. Create Task Placeholder (or reuse existing)
+        const incomingTaskId = formData.get("taskId") as string | null;
+        const taskId = incomingTaskId || crypto.randomUUID();
+
+        console.log(`[UPLOAD] Ready to save Task ${taskId}. File Paths: ${JSON.stringify(gcsFilePaths)}`);
+
+        const coreData = {
+            originalFiles: gcsFilePaths,
+            imageUrls: savedImageUrls,
+            price // Track intended price
+        };
 
         const initialRecord: any = {
             id: taskId,
             agentType,
             projectId,
             ownerAddress: walletAddress,
-            status: 'processing', // Vital status
-            data: {},
-            createdAt: new Date().toISOString()
+            status: 'processing',
+            data: coreData, // Always populate base data for initial ref
+            leaseData: agentType === 'lease' ? coreData : undefined,
+            podcastData: agentType === 'podcast' ? coreData : undefined,
+            createdAt: new Date().toISOString(),
+            quotedPrice: price.toString()  // Save intended price for Resume flow
         };
 
-        // Save immediately as "Processing"
-        // Save immediately as "Processing"
-        console.log(`[UPLOAD] Creating Processing Task: ${taskId}`);
-        await saveRecord(initialRecord);
+        // 5. Check Payment
+        const authHeader = req.headers.get("Authorization");
+        const isPaid = (authHeader?.startsWith("x402 0x") && authHeader.length > 10) ||
+            (authHeader === "x402 FREE_TRIAL");
 
-        // FIX: saveRecord mutates initialRecord.id to the Mongo _id (if strictly using Mongo).
-        // We must establish this common ID for the background worker to update the SAME record.
+        if (!isPaid) {
+            initialRecord.status = 'pending_payment';
+            await saveRecord(initialRecord);
+            console.log(`[UPLOAD] 402 - Task ${initialRecord.id} saved as PENDING_PAYMENT`);
+
+            return new NextResponse(JSON.stringify({
+                error: "Payment Required",
+                taskId: initialRecord.id
+            }), {
+                status: 402,
+                headers: {
+                    "WWW-Authenticate": `x402 realm="AgenticService", price="${price}", currency="Credits", wallet="${merchantWallet}"`,
+                    "Content-Type": "application/json",
+                },
+            });
+        }
+
+        // 6. Paid Flow - Proceed
+        await saveRecord(initialRecord);
         const finalTaskId = initialRecord.id;
 
-        // 5. Spawn Background Worker (Fire and Forget)
-        // We do NOT await this.
         processInBackground(
             finalTaskId,
             fileDataArray,
@@ -200,27 +204,15 @@ export async function POST(req: NextRequest) {
             price.toString()
         );
 
-        // 6. Return Async Response
-        const responseData = {
+        return NextResponse.json({
             success: true,
             id: finalTaskId,
             status: 'processing',
-            message: "Task started successfully. Check dashboard for updates.",
-            micrositeUrl: agentType === 'lease'
-                ? `/lease/${finalTaskId}`
-                : agentType === 'podcast'
-                    ? `/podcast/${finalTaskId}`
-                    : `/site/${finalTaskId}`
-        };
-        console.log(`[UPLOAD] Returning ASYNC response:`, responseData);
-
-        return NextResponse.json(responseData);
+            micrositeUrl: agentType === 'lease' ? `/lease/${finalTaskId}` : (agentType === 'podcast' ? `/podcast/${finalTaskId}` : `/site/${finalTaskId}`)
+        });
 
     } catch (error: any) {
         console.error("UPLOAD API ERROR:", error);
-        return NextResponse.json({
-            error: "Processing failed",
-            details: error.message
-        }, { status: 500 });
+        return NextResponse.json({ error: "Processing failed", details: error.message }, { status: 500 });
     }
 }

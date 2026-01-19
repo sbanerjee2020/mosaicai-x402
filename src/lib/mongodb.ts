@@ -49,6 +49,17 @@ const UserSchema = new mongoose.Schema({
     walletAddress: { type: String, required: true, unique: true, index: true },
     credits: { type: Number, default: 2 },
     plan: { type: String, default: 'starter' }, // 'starter', 'pro', 'enterprise'
+    processedPayments: { type: [String], default: [] }, // Track Stripe Payment Intent IDs
+    transactions: {
+        type: [{
+            type: { type: String, enum: ['spend', 'recharge'], required: true },
+            amount: { type: Number, required: true },
+            description: { type: String },
+            date: { type: Date, default: Date.now },
+            metadata: { type: mongoose.Schema.Types.Mixed }
+        }],
+        default: []
+    },
     createdAt: { type: Date, default: Date.now }
 });
 
@@ -75,6 +86,12 @@ const ProjectSchema = new mongoose.Schema({
 });
 
 // Prevent overwrite on hot reload
+if (process.env.NODE_ENV === 'development') {
+    if (mongoose.models.User) delete mongoose.models.User;
+    if (mongoose.models.Task) delete mongoose.models.Task;
+    if (mongoose.models.Project) delete mongoose.models.Project;
+}
+
 export const User = mongoose.models.User || mongoose.model('User', UserSchema);
 export const Task = mongoose.models.Task || mongoose.model('Task', TaskSchema);
 export const Project = mongoose.models.Project || mongoose.model('Project', ProjectSchema);

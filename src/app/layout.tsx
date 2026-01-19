@@ -15,6 +15,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Mosaic AI | Agentic Property Intelligence",
   description: "Autonomous agents for property marketing and lease analysis powered by x402 Protocol.",
+  icons: {
+    icon: "/logo-dark.png",
+  },
 };
 
 export const viewport = {

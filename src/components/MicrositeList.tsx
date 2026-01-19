@@ -6,10 +6,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { DARRecord } from "@/types/property";
 import { useWallet } from "@/context/WalletContext";
-import { History, Zap, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { History, Zap, CheckCircle2, AlertCircle, Loader2, Wallet, CreditCard } from "lucide-react";
 
 // --- Sub-component for Task Cards ---
-function TaskCard({ site, animFrame }: { site: DARRecord; animFrame: number }) {
+function TaskCard({ site, animFrame, viewMode = 'grid' }: { site: DARRecord; animFrame: number; viewMode?: 'grid' | 'list' }) {
+  // ... existing consts ...
   const isLease = site.agentType === 'lease';
   const isPodcast = site.agentType === 'podcast';
   const isProcessing = site.status === 'processing';
@@ -18,20 +19,119 @@ function TaskCard({ site, animFrame }: { site: DARRecord; animFrame: number }) {
   // Specific Agent Name
   const agentName = isLease ? "Lease Agent" : isPodcast ? "Podcast Agent" : "Marketing Agent";
   
-  // Link Logic: Disable if processing/failed
+  // Link Logic
   const href = (isProcessing || isFailed) 
     ? '#' 
     : (isLease ? `/lease/${site.id}` : (isPodcast ? `/podcast/${site.id}` : `/site/${site.id}`));
 
   const hoverColor = isLease ? 'group-hover:border-mosaic-green' : (isPodcast ? 'group-hover:border-purple-500' : 'group-hover:border-mosaic-blue');
   const titleColor = isLease ? 'group-hover:text-mosaic-green' : (isPodcast ? 'group-hover:text-purple-400' : 'group-hover:text-mosaic-blue');
-
+  
   const processingTexts = isLease 
     ? ["Scanning Document...", "Identifying Parties...", "Extracting Clauses...", "Analyzing Financials..."]
     : isPodcast 
     ? ["Reading Document...", "Writing Script...", "Synthesizing Audio...", "Mixing Track..."]
     : ["Analyzing Layout...", "Extracting Photos...", "Scanning Amenities...", "Finalizing Site..."];
 
+  const iconDisplay = isLease ? '📄' : isPodcast ? '🎙️' : '🏠';
+  const typeLabel = isLease ? 'Lease Analysis' : isPodcast ? 'Podcast Agent' : 'OM Generator';
+  const typeColorClass = isLease ? 'text-mosaic-green bg-green-500/10 border-green-500/20' : isPodcast ? 'text-purple-400 bg-purple-500/10 border-purple-500/20' : 'text-blue-400 bg-blue-500/10 border-blue-500/20';
+
+  // Payment Logic Helper
+  const getPaymentInfo = () => {
+      // 1. Basic Validation
+      if (!site.payment) {
+          // No payment record at all
+          if (site.quotedPrice && parseFloat(site.quotedPrice) > 0) {
+               return { label: "Trial", icon: null, amount: `$${site.quotedPrice}` };
+          }
+          return { label: "Trial", icon: null, amount: null };
+      }
+
+      const { amount, token, txHash } = site.payment;
+      const amountNum = parseFloat(amount);
+
+      // 2. Identify Method
+      const isEth = token === 'ETH' || (txHash && txHash.startsWith('0x'));
+      const isStripe = token === 'USD' || token === 'STRIPE' || (txHash && txHash.startsWith('pi_'));
+      
+      // 3. Paid Amount Check
+      if (amountNum > 0) {
+          if (isEth) return { label: 'Wallet', icon: Wallet, amount: `${amount} ETH` };
+          if (isStripe) return { label: 'Card', icon: CreditCard, amount: `$${amount}` };
+          return { label: token, icon: null, amount: `${amount} ${token}` };
+      } else {
+          // Amount is 0 (Trial or Promo) -> Check Quoted Price
+          if (site.quotedPrice && parseFloat(site.quotedPrice) > 0) {
+               return { label: "Trial", icon: isStripe ? CreditCard : null, amount: `$${site.quotedPrice}` };
+          }
+          // Legacy Fallback: Assume $1.00 for older records so user sees value
+          return { label: "Trial", icon: null, amount: "$1.00" };
+      }
+  };
+
+  const paymentInfo = getPaymentInfo();
+
+  // LIST VIEW LAYOUT
+  if (viewMode === 'list') {
+      return (
+        <Link 
+            href={href} 
+            className={`group block w-full ${isProcessing || isFailed ? 'cursor-default' : 'cursor-pointer'}`}
+            onClick={(e) => (isProcessing || isFailed) && e.preventDefault()}
+        >
+            <div className={`flex items-center gap-4 p-3 bg-zinc-900 border border-zinc-800 rounded-xl hover:bg-zinc-800 transition-all ${!isProcessing && !isFailed ? hoverColor : ''}`}>
+                
+                {/* Icon Box */}
+                <div className="w-12 h-12 shrink-0 bg-zinc-950 rounded-lg flex items-center justify-center text-2xl border border-zinc-800">
+                    {site.data?.imageUrl && !isLease && !isPodcast ? (
+                        <Image src={site.data.imageUrl} alt="P" fill className="object-cover rounded-lg" />
+                    ) : iconDisplay}
+                </div>
+
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                        <span className={`text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border ${typeColorClass}`}>
+                            {typeLabel}
+                        </span>
+                        {isProcessing && <span className="text-[10px] text-green-400 animate-pulse">Processing...</span>}
+                        {isFailed && <span className="text-[10px] text-red-500">Failed</span>}
+                    </div>
+                    {isLease ? (
+                        <h3 className={`text-sm font-bold text-white truncate ${!isProcessing && titleColor}`}>
+                             {site.leaseData?.tenantName || "Untitled Lease"}
+                        </h3>
+                    ) : isPodcast ? (
+                        <h3 className={`text-sm font-bold text-white truncate ${!isProcessing && titleColor}`}>
+                             {site.podcastData?.title || "Untitled Podcast"}
+                        </h3>
+                    ) : (
+                         <h3 className={`text-sm font-bold text-white truncate ${!isProcessing && titleColor}`}>
+                             {site.data?.address || "Untitled Property"}
+                        </h3>
+                    )}
+                </div>
+
+                {/* Credits / Payment */}
+                <div className="text-right shrink-0 flex flex-col items-end">
+                     <span className="text-[10px] text-zinc-400 font-mono font-bold block">
+                        {paymentInfo.amount || "Free"}
+                     </span>
+                     {paymentInfo.label !== "Trial" && (
+                         <div className="flex items-center gap-1 text-[9px] text-zinc-600">
+                            {paymentInfo.icon && <paymentInfo.icon className="w-3 h-3" />}
+                            <span>{paymentInfo.label}</span>
+                         </div>
+                     )}
+                     {paymentInfo.label === "Trial" && <span className="text-[9px] text-zinc-600">Trial Mode</span>}
+                </div>
+            </div>
+        </Link>
+      )
+  }
+
+  // GRID VIEW (Default)
   return (
     <Link 
       href={href} 
@@ -84,7 +184,7 @@ function TaskCard({ site, animFrame }: { site: DARRecord; animFrame: number }) {
             </div>
           )}
           
-          {site.payment && (
+          {site.payment && parseFloat(site.payment.amount) > 0 && (
             <div className="absolute top-2 right-2 bg-green-500/10 backdrop-blur-md border border-green-500/20 text-green-400 text-[8px] font-mono w-4 h-4 rounded-full flex items-center justify-center shadow-sm" title="Paid">
               <CheckCircle2 className="w-3 h-3" />
             </div>
@@ -125,10 +225,19 @@ function TaskCard({ site, animFrame }: { site: DARRecord; animFrame: number }) {
           {/* Spent / Type info */}
           <div className="flex justify-between items-center mt-3 pt-2 border-t border-zinc-800/50">
              <div className="flex items-center gap-1.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-blue-500/50" />
-                <span className="text-[9px] font-mono text-zinc-400">
-                  {site.payment?.amount ? `${site.payment.amount} Credits` : "Trial"}
-                </span>
+                {paymentInfo.amount ? (
+                    <>
+                        {paymentInfo.icon && <paymentInfo.icon className="w-3 h-3 text-zinc-400" />}
+                        <span className="text-[9px] font-mono text-zinc-400 font-bold">
+                            {paymentInfo.amount}
+                        </span>
+                    </>
+                ) : (
+                    <>
+                        <div className="w-1.5 h-1.5 rounded-full bg-blue-500/50" />
+                        <span className="text-[9px] font-mono text-zinc-400">Trial</span>
+                    </>
+                )}
              </div>
              <span className="text-[8px] text-zinc-600 bg-zinc-800/50 px-1.5 py-0.5 rounded uppercase tracking-widest font-bold">
                {site.agentType}
@@ -140,7 +249,7 @@ function TaskCard({ site, animFrame }: { site: DARRecord; animFrame: number }) {
   );
 }
 
-export default function MicrositeList({ refreshTrigger, filter = "all" }: { refreshTrigger: number, filter?: string }) {
+export default function MicrositeList({ refreshTrigger, filter = "all", viewMode = "grid", onClear }: { refreshTrigger: number, filter?: string, viewMode?: 'grid' | 'list', onClear?: () => void }) {
   const { address } = useWallet();
   const [microsites, setMicrosites] = useState<DARRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -191,16 +300,7 @@ export default function MicrositeList({ refreshTrigger, filter = "all" }: { refr
     }
   }, [microsites]);
 
-  const handleClear = async () => {
-    if (!address || !confirm("Clear all activity history?")) return;
-    try {
-      const res = await fetch("/api/tasks/clear", { 
-        method: "POST",
-        headers: { "x-wallet-address": address }
-      });
-      if (res.ok) setMicrosites([]);
-    } catch (err) { console.error(err); }
-  };
+  // Handle Clear removed from here, exposed via prop
 
   if (loading && microsites.length === 0) {
     return (
@@ -221,6 +321,7 @@ export default function MicrositeList({ refreshTrigger, filter = "all" }: { refr
       {/* ACTIVE SECTION */}
       {activeTasks.length > 0 && (
         <div className="mb-12">
+          {/* Header remains for Active Tasks or remove? User wants 1 header. Active Tasks is separate section. Keep it. */}
           <div className="flex items-center gap-3 mb-6">
             <div className="relative">
               <Zap className="w-5 h-5 text-green-400" />
@@ -230,9 +331,9 @@ export default function MicrositeList({ refreshTrigger, filter = "all" }: { refr
             <div className="h-[1px] flex-1 bg-gradient-to-r from-green-500/20 to-transparent ml-4" />
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className={`grid gap-4 ${viewMode === 'list' ? 'grid-cols-1' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'}`}>
             {activeTasks.map(site => (
-              <TaskCard key={site.id} site={site} animFrame={animFrame} />
+              <TaskCard key={site.id} site={site} animFrame={animFrame} viewMode={viewMode} />
             ))}
           </div>
         </div>
@@ -240,23 +341,12 @@ export default function MicrositeList({ refreshTrigger, filter = "all" }: { refr
 
       {/* HISTORY SECTION */}
       <div className="animate-in fade-in duration-700">
-        <div className="flex justify-between items-center mb-6 border-l-4 border-mosaic-blue pl-4">
-          <div className="flex items-center gap-2">
-            <History className="w-5 h-5 text-zinc-400" />
-            <h2 className="text-xl font-bold text-white tracking-tight">Activity History</h2>
-          </div>
-          <button 
-            onClick={handleClear}
-            className="text-[10px] font-bold text-zinc-600 hover:text-red-400 transition-colors uppercase tracking-[0.2em]"
-          >
-            Clear History
-          </button>
-        </div>
+        {/* REMOVED INTERNAL HEADER */}
         
         {finishedTasks.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className={`grid gap-4 ${viewMode === 'list' ? 'grid-cols-1' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'}`}>
             {finishedTasks.map(site => (
-              <TaskCard key={site.id} site={site} animFrame={animFrame} />
+              <TaskCard key={site.id} site={site} animFrame={animFrame} viewMode={viewMode} />
             ))}
           </div>
         ) : (

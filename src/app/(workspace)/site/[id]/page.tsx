@@ -223,8 +223,19 @@ export default function Microsite() {
                     <button className="w-full mt-8 py-4 bg-white text-black font-bold rounded-xl hover:bg-zinc-200 transition-colors">
                         Schedule Viewing
                     </button>
-                    <button className="w-full mt-3 py-4 bg-zinc-800 border border-zinc-700 text-white font-medium rounded-xl hover:bg-zinc-700 transition-colors">
-                        Download Brochure (PDF)
+                    <button 
+                        onClick={() => {
+                            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2));
+                            const downloadAnchorNode = document.createElement('a');
+                            downloadAnchorNode.setAttribute("href",     dataStr);
+                            downloadAnchorNode.setAttribute("download", `property_data_${data.address || 'export'}.json`);
+                            document.body.appendChild(downloadAnchorNode);
+                            downloadAnchorNode.click();
+                            downloadAnchorNode.remove();
+                        }}
+                        className="w-full mt-3 py-4 bg-zinc-800 border border-zinc-700 text-white font-medium rounded-xl hover:bg-zinc-700 transition-colors"
+                    >
+                        Download Brochure (JSON)
                     </button>
                 </div>
             </div>

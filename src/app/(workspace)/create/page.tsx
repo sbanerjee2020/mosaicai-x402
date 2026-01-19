@@ -161,6 +161,7 @@ export default function CreateTaskPage() {
     
     // Default to 'lease' as priority
     const initialType = (searchParams.get('type') as 'marketing' | 'lease' | 'podcast') || 'lease';
+    const projectId = searchParams.get('projectId');
     const [activeTab, setActiveTab] = useState<'marketing' | 'lease' | 'podcast'>(initialType);
 
     const [files, setFiles] = useState<File[]>([]);
@@ -168,12 +169,63 @@ export default function CreateTaskPage() {
     const [currentTaskId, setCurrentTaskId] = useState<string>("");
     const [loadingMessage, setLoadingMessage] = useState("");
     
+    // Visualization State
+    const [progressTaskId, setProgressTaskId] = useState<string | null>(null);
+    const [progressType, setProgressType] = useState<'marketing' | 'lease' | 'podcast'>('lease');
+    
     const [showPayment, setShowPayment] = useState(false);
     const [paymentPrice, setPaymentPrice] = useState("0.00");
+    const [isDragging, setIsDragging] = useState(false);
+
+    // UX: Handle Resume from Redirect
+    useEffect(() => {
+        const resumeTaskId = searchParams.get("resumeTaskId");
+        if (resumeTaskId) {
+            setUploadStatus("processing");
+            setProgressTaskId(resumeTaskId);
+            
+            if (address) {
+                console.log(`[RESUME_UX] Wallet ready. Restoring visualization for ${resumeTaskId}`);
+                // Determine type by fetching task quickly
+                fetch(`/api/tasks?id=${resumeTaskId}`)
+                    .then(res => res.json())
+                    .then(task => {
+                        if (task?.agentType) {
+                            const type = task.agentType === 'property' ? 'marketing' : task.agentType;
+                            setProgressType(type);
+                        }
+                    });
+            } else {
+                setLoadingMessage("Connecting wallet to resume task...");
+            }
+        }
+    }, [searchParams, address]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) setFiles(Array.from(e.target.files));
         setUploadStatus("idle");
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+    };
+
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            setFiles(Array.from(e.dataTransfer.files));
+            setUploadStatus("idle");
+        }
     };
 
     const handleStartNew = () => {
@@ -193,6 +245,8 @@ export default function CreateTaskPage() {
              const formData = new FormData();
              files.forEach(f => formData.append("file", f));
              formData.append("agentType", activeTab);
+             if (projectId) formData.append("projectId", projectId);
+             if (currentTaskId) formData.append("taskId", currentTaskId);
              
              const headers: Record<string, string> = {};
              if (paymentToken) headers["Authorization"] = `x402 ${paymentToken}`;
@@ -204,30 +258,40 @@ export default function CreateTaskPage() {
                  body: formData
              });
              
-             if (res.status === 402) {
-                 if (address && credits > 0) {
-                     setLoadingMessage(`Using Credit...`);
-                     await fetch("/api/user/credits", {
-                         method: "POST",
-                         body: JSON.stringify({ walletAddress: address, amount: -1 })
-                     });
-                     await refreshCredits();
-                     return handleUpload("FREE_TRIAL");
+                 if (res.status === 402) {
+                     const data = await res.json();
+                     const authHeader = res.headers.get("WWW-Authenticate");
+                     const priceMatch = authHeader?.match(/price="([^"]+)"/);
+                     const price = priceMatch ? priceMatch[1] : "0";
+                     const creditCost = parseInt(price) || 10;
+ 
+                     if (address && credits >= creditCost) {
+                         setLoadingMessage(`Using ${creditCost} Credits...`);
+                         await fetch("/api/user/credits", {
+                             method: "POST",
+                             body: JSON.stringify({ 
+                                 walletAddress: address, 
+                                 amount: -creditCost,
+                                 plan: 'usage'
+                             })
+                         });
+                         await refreshCredits();
+                         return handleUpload("FREE_TRIAL");
+                     }
+ 
+                     setUploadStatus("idle"); 
+                     const displayPrice = ((creditCost / 10) - 0.01).toFixed(2);
+                     setPaymentPrice(displayPrice);
+                     setCurrentTaskId(data.taskId || ""); // Store taskId for PaymentModal
+                     setShowPayment(true);
+                     return;
                  }
-
-                 setUploadStatus("idle"); 
-                 const authHeader = res.headers.get("WWW-Authenticate");
-                 const priceMatch = authHeader?.match(/price="([^"]+)"/);
-                 const price = priceMatch ? priceMatch[1] : "1.00";
-                 setPaymentPrice(price);
-                 setShowPayment(true);
-                 return;
-             }
 
              if (res.ok) {
                  const data = await res.json();
                  // Async Handoff
-                 setCurrentTaskId(data.id);
+                 setProgressTaskId(data.id);
+                 setProgressType(activeTab);
                  setUploadStatus("processing"); 
                  // We do NOT redirect automatically anymore. 
                  // We show the ProgressOverlay with "processing" state.
@@ -241,8 +305,10 @@ export default function CreateTaskPage() {
         }
     };
 
-    const handlePaymentSuccess = (token: string) => {
+    const handlePaymentSuccess = async (token: string) => {
         setShowPayment(false);
+        // Simple and robust: Re-upload the files along with the payment token.
+        // This avoids relying on GCS persistence if the user stayed on the page.
         handleUpload(token);
     };
 
@@ -253,10 +319,10 @@ export default function CreateTaskPage() {
             {(uploadStatus === 'uploading' || uploadStatus === 'processing') && (
                 <ProgressOverlay 
                     initialStep={uploadStatus === 'uploading' ? 0 : 1} 
-                    type={activeTab} 
-                    taskId={currentTaskId}
+                    type={progressType} 
+                    taskId={progressTaskId || ""}
                     onStartNew={handleStartNew}
-                    onClose={() => router.push('/dashboard')}
+                    onClose={() => setUploadStatus("idle")}
                 />
             )}
 
@@ -310,28 +376,33 @@ export default function CreateTaskPage() {
                         </span>
                     </h3>
 
-                    <div className={`border-2 border-dashed rounded-xl p-12 text-center transition-colors ${
+                    <label 
+                        htmlFor="uploadInput"
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={handleDrop}
+                        className={`block border-2 border-dashed rounded-xl p-12 text-center transition-all cursor-pointer ${
+                        isDragging ? 'border-indigo-500 bg-indigo-500/10 scale-[1.02]' : 
                         activeTab === 'marketing' 
-                            ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/5' 
+                            ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/5 hover:bg-blue-100/50 dark:hover:bg-blue-900/10' 
                             : activeTab === 'podcast'
-                                ? 'border-purple-200 dark:border-purple-900/50 bg-purple-50/50 dark:bg-purple-900/5'
-                                : 'border-green-200 dark:border-green-900/50 bg-green-50/50 dark:bg-green-900/5'
+                                ? 'border-purple-200 dark:border-purple-900/50 bg-purple-50/50 dark:bg-purple-900/5 hover:bg-purple-100/50 dark:hover:bg-purple-900/10'
+                                : 'border-green-200 dark:border-green-900/50 bg-green-50/50 dark:bg-green-900/5 hover:bg-green-100/50 dark:hover:bg-green-900/10'
                     }`}>
                         <input type="file" id="uploadInput" className="hidden" multiple onChange={handleFileChange} />
-                        <label htmlFor="uploadInput" className="cursor-pointer block">
-                            <div className="mx-auto w-16 h-16 bg-white dark:bg-zinc-800 rounded-full flex items-center justify-center mb-4 shadow-sm">
-                                <UploadCloud className={`w-8 h-8 ${
-                                    activeTab === 'marketing' 
-                                        ? 'text-blue-500' 
-                                        : activeTab === 'podcast'
-                                            ? 'text-purple-500'
-                                            : 'text-green-500'
-                                }`} />
-                            </div>
-                            <p className="font-medium text-lg mb-1">Click to Upload Files</p>
-                            <p className="text-sm text-zinc-500">Drag and drop or browse computer</p>
-                        </label>
-                    </div>
+                        
+                        <div className="mx-auto w-16 h-16 bg-white dark:bg-zinc-800 rounded-full flex items-center justify-center mb-4 shadow-sm">
+                            <UploadCloud className={`w-8 h-8 ${
+                                activeTab === 'marketing' 
+                                    ? 'text-blue-500' 
+                                    : activeTab === 'podcast'
+                                        ? 'text-purple-500'
+                                        : 'text-green-500'
+                            }`} />
+                        </div>
+                        <p className="font-medium text-lg mb-1">Click to Upload Files</p>
+                        <p className="text-sm text-zinc-500">Drag and drop or browse computer</p>
+                    </label>
 
                     {files.length > 0 && (
                         <div className="mt-6 flex items-center justify-between bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-xl border border-zinc-100 dark:border-zinc-800">
@@ -354,7 +425,7 @@ export default function CreateTaskPage() {
                                             : 'bg-green-600 hover:bg-green-700 shadow-green-500/20'
                                 }`}
                             >
-                                Start Analysis →
+                                {activeTab === 'marketing' ? "Generate OM" : (activeTab === 'podcast' ? "Generate Podcast" : "Extract Lease")} →
                             </button>
                         </div>
                     )}
@@ -363,9 +434,11 @@ export default function CreateTaskPage() {
 
             {showPayment && (
                 <PaymentModal
+                    key={currentTaskId} // FORCE REMOUNT on new task
                     price={paymentPrice}
                     onSuccess={handlePaymentSuccess}
                     onCancel={() => setShowPayment(false)}
+                    taskId={currentTaskId}
                 />
             )}
         </div>

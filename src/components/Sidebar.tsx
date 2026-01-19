@@ -3,19 +3,26 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
-import { LayoutDashboard, FileText, Zap, Settings, CreditCard, LogOut, Mic } from "lucide-react";
+import { LayoutDashboard, FileText, Zap, Settings, CreditCard, LogOut, Mic, History, User, PlusCircle } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 
 export default function Sidebar() {
     const pathname = usePathname();
     const searchParams = useSearchParams();
+    const currentView = searchParams.get("view");
     const currentFilter = searchParams.get("filter");
 
     const links = [
-        { href: "/dashboard", label: "All Tasks", icon: LayoutDashboard, filter: null },
-        { href: "/dashboard?filter=lease", label: "Lease Abstractions", icon: FileText, filter: "lease" },
-        { href: "/dashboard?filter=podcast", label: "Podcast Agents", icon: Mic, filter: "podcast" },
-        { href: "/dashboard?filter=marketing", label: "Offering Memorandums", icon: Zap, filter: "marketing" },
+        // NEW: Create Dashboard
+        { href: "/dashboard?view=create", label: "Create New", icon: PlusCircle, view: "create" },
+        
+        // NEW: Activity History (Consolidated)
+        { href: "/dashboard?view=history&filter=all", label: "Activity History", icon: History, view: "history", filter: "all" },
+        
+        // NEW: Profile
+        { href: "/dashboard?view=profile", label: "My Profile", icon: User, view: "profile" },
+        
+        // Existing Footer-ish items
         { href: "/pricing", label: "Plans & Billing", icon: CreditCard },
         { href: "/settings", label: "Settings", icon: Settings },
     ];
@@ -32,10 +39,35 @@ export default function Sidebar() {
             {/* Navigation */}
             <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
                 {links.map((link) => {
-                    const isDashboard = pathname === "/dashboard";
-                    const isActive = link.href.includes("?") 
-                        ? (pathname === link.href.split("?")[0] && currentFilter === link.filter)
-                        : (pathname === link.href && (!isDashboard || !currentFilter));
+                    // Logic to determine if active
+                    let isActive = false;
+                    
+                    if (link.href.startsWith("/dashboard")) {
+                        // Only active if we are actually ON the dashboard
+                        if (pathname === '/dashboard') {
+                            // Check view and filter
+                            const linkView = link.view;
+                            const linkFilter = link.filter;
+                            
+                            // Default to create if no view
+                            const activeView = currentView || "create";
+                            
+                            if (linkView === activeView) {
+                                if (linkView === 'history') {
+                                    // For history, check filter strictly
+                                    // If link filter is 'all', match if currentFilter is 'all' or null
+                                    const activeFilter = currentFilter || "all";
+                                    isActive = (linkFilter === activeFilter);
+                                } else {
+                                    // For create/profile, just match view
+                                    isActive = true;
+                                }
+                            }
+                        }
+                    } else {
+                        // Standard path match for non-dashboard pages
+                        isActive = pathname === link.href;
+                    }
                     
                     return (
                         <Link 

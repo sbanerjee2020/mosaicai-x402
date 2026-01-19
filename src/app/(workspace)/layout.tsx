@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Sidebar from "@/components/Sidebar";
+import Header from "@/components/Header";
 
 export default function WorkspaceLayout({
   children,
@@ -11,8 +12,9 @@ export default function WorkspaceLayout({
         <Suspense fallback={null}>
             <Sidebar />
         </Suspense>
-        <div className="pl-64 min-h-screen transition-all">
+        <div className="pl-64 min-h-screen transition-all flex flex-col">
             <Suspense fallback={null}>
+                <Header showLogo={false} showNav={false} />
                 {children}
             </Suspense>
         </div>

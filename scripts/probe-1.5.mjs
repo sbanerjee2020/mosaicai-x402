@@ -29,6 +29,7 @@ async function main() {
     await probeModel("gemini-1.5-flash-001");
     await probeModel("gemini-1.5-pro");
     await probeModel("gemini-1.5-flash-latest");
+    await probeModel("gemini-2.5-flash");
 }
 
 main();

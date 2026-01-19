@@ -39,10 +39,10 @@ if [[ $MONGO_URI == *"?"* ]]; then
   # Has query params
   MONGO_URI_BASE=${MONGO_URI%%\?*}
   MONGO_URI_QUERY=${MONGO_URI#*\?}
-  MONGO_URI_CLEAN=${MONGO_URI_BASE%/*}/mai-x402-agents?$MONGO_URI_QUERY
+  MONGO_URI_CLEAN=${MONGO_URI_BASE%/*}
 else
   # No query params
-  MONGO_URI_CLEAN=${MONGO_URI%/*}/mai-x402-agents
+  MONGO_URI_CLEAN=${MONGO_URI%/*}
 fi
 
 gcloud run deploy $SERVICE_NAME \
@@ -52,7 +52,8 @@ gcloud run deploy $SERVICE_NAME \
   --allow-unauthenticated \
   --network=network-mai-staging \
   --subnet=subnet-staging-external \
-  --set-env-vars="NODE_ENV=production,GEMINI_API_KEY=$GEMINI_KEY,MONGODB_URI=$MONGO_URI_CLEAN,STRIPE_SECRET_KEY=$STRIPE_SECRET,NEXT_PUBLIC_CRE_TOKEN_ADDRESS=$CRE_TOKEN,NEXT_PUBLIC_CRE_MERCHANT_ADDRESS=$MERCHANT_ADDR,NEXT_PUBLIC_RECEIVER_WALLET=$RECEIVER_WALLET,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$STRIPE_PUB_KEY"
+  --service-account="mosaic-ai-x402-agents-sa@$PROJECT_ID.iam.gserviceaccount.com" \
+  --set-env-vars="NODE_ENV=production,GEMINI_API_KEY=$GEMINI_KEY,MONGODB_URI=$MONGO_URI_CLEAN,STRIPE_SECRET_KEY=$STRIPE_SECRET,NEXT_PUBLIC_CRE_TOKEN_ADDRESS=$CRE_TOKEN,NEXT_PUBLIC_CRE_MERCHANT_ADDRESS=$MERCHANT_ADDR,NEXT_PUBLIC_RECEIVER_WALLET=$RECEIVER_WALLET,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$STRIPE_PUB_KEY,GCS_BUCKET_NAME=mosaicai-x402-agents-assets"
 
 echo "✅ Deployment complete!"
 gcloud run services describe $SERVICE_NAME --region $REGION --format='value(status.url)'
