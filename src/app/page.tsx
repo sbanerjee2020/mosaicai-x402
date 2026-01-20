@@ -1,75 +1,73 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
 import Header from "@/components/Header";
 import UsageVisualizations from "@/components/UsageVisualizations";
-import { useWallet } from "@/context/WalletContext";
 import { motion } from "framer-motion";
 
 export default function Home() {
-  const router = useRouter();
-  const { isConnected, connect, isConnecting } = useWallet();
+    const router = useRouter();
 
-  const handleExplore = async () => {
-      if (!isConnected) {
-          try {
-            await connect();
-            router.push("/dashboard");
-            return;
-          } catch(e) {
-            console.error("Connection failed:", e);
-            return;
-          }
-      }
-      router.push("/dashboard");
-  };
+    const handleExplore = async () => {
+        router.push("/dashboard");
+    };
 
-  return (
-    <main className="min-h-screen flex flex-col items-center bg-zinc-950 text-white relative overflow-x-hidden transition-colors duration-300">
-      
-      <Header />
+    return (
+        <main className="min-h-screen relative overflow-x-hidden selection:bg-blue-500/30">
+            {/* Background System - Authoritative Layering */}
+            <div className="bg-layer-1" />
+            <div className="bg-layer-2" />
 
-      {/* Background Gradients */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-400/10 rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-green-400/10 rounded-full blur-[100px]" />
-      </div>
+            <Header />
 
-        <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="relative z-10 w-full max-w-6xl flex flex-col items-center mt-20 px-6"
-        >
-            <div className="text-center mb-10">
-                <h1 className="text-4xl md:text-6xl font-bold tracking-tighter mb-4 bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">
-                    Intelligence for the <br /> New Real Estate Economy
-                </h1>
-                <p className="text-lg text-zinc-400 max-w-2xl mx-auto mb-8">
-                    Mosaic AI leverages the Micro Payment Protocol to deliver autonomous agents for property marketing, legal analysis, and protocol-native payments.
-                </p>
-                <button 
-                    onClick={handleExplore}
-                    disabled={isConnecting}
-                    className="px-8 py-3 bg-white text-black font-bold rounded-xl hover:bg-zinc-200 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-white/10 disabled:opacity-70"
-                >
-                    {isConnecting ? "Connecting Wallet..." : (isConnected ? "Enter Workspace" : "Connect Wallet to Explore")}
-                </button>
-                {!isConnected && (
-                    <p className="text-xs text-zinc-500 mt-4">
-                        * OpenAI & Micro Payment Protocol require wallet authentication
-                    </p>
-                )}
+            {/* Content Body */}
+            <div className="relative z-10 flex flex-col items-center">
+                {/* Hero Section - The "Command Zone" */}
+                <section className="hero w-full flex flex-col items-center justify-center pt-24 pb-12">
+                    <div className="hero-content max-w-[960px] px-6 flex flex-col items-center">
+                        <motion.h1
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                            className="font-skmodernist font-bold text-[clamp(48px,5.5vw,68px)] leading-[1.05] tracking-[-0.02em] text-[#FFFFFF] mb-5 text-center lg:whitespace-nowrap"
+                        >
+                            Your AI Workforce for Real Estate.
+                        </motion.h1>
+
+                        <motion.p
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+                            className="font-geistmono text-[20px] leading-[1.6] text-white/80 max-w-[840px] mb-8 text-center"
+                        >
+                            Run analysis, generate investor materials, and execute payments using on-demand AI agents
+                            with full control over cost and output.
+                        </motion.p>
+
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
+                            className="flex flex-col items-center"
+                        >
+                            <button
+                                onClick={handleExplore}
+                                className="h-14 px-9 bg-[#2F6FDB] hover:bg-[#3A7CF0] text-[#FFFFFF] font-satoshi font-medium text-base rounded-[12px] transition-all shadow-[0_14px_40px_rgba(0,0,0,0.6)] active:scale-[0.95]"
+                            >
+                                Enter the Workspace
+                            </button>
+                            <p className="font-geist mono text-[15px] text-white/60 mt-3 text-center">
+                                Start with a task. Explore without commitment.
+                            </p>
+                        </motion.div>
+                    </div>
+
+                    {/* Capability Cards Section */}
+                    <div className="w-full max-w-[1280px] px-6 mt-16 pb-24">
+                        <UsageVisualizations />
+                    </div>
+                </section>
             </div>
-
-            <UsageVisualizations />
-
-            <div className="mt-20 text-center pb-20">
-                <p className="text-zinc-500 text-sm uppercase tracking-widest font-bold">Powered by Agentic Payments Protocol</p>
-            </div>
-        </motion.div>
-    </main>
-  );
+        </main>
+    );
 }

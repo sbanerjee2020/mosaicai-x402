@@ -1,62 +1,82 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { FileText, Mic, Building2, Zap } from "lucide-react";
 
 const visualizations = [
   {
     title: "Lease Abstraction",
-    subtitle: "Lease Analyzer",
     description: "Extract critical clauses and financial terms from complex lease documents with legal-grade precision.",
-    icon: "📄",
-    color: "green"
+    color: "#4FD1C5",
+    icon: FileText
   },
   {
     title: "Audio Intelligence",
-    subtitle: "Podcast Agent",
     description: "Convert property details into engaging, multi-speaker podcasts with native Gemini audio generation.",
-    icon: "🎙️",
-    color: "pink"
+    color: "#A78BFA",
+    icon: Mic
   },
   {
-    title: "Offering Memorandum Creator",
-    subtitle: "Offering Memorandum",
+    title: "OM Creator",
     description: "Instantly transform property brochures into premium, interactive offering memorandums with AI-driven insights.",
-    icon: "🏠",
-    color: "blue"
+    color: "#60A5FA",
+    icon: Building2
   },
   {
-    title: "Micro Payment Protocol",
-    subtitle: "Agentic Payments",
+    title: "Micro Payments",
     description: "Seamless agent-to-agent value transfer powered by the Agentic Payments protocol.",
-    icon: "⚡",
-    color: "purple"
+    color: "#FBBF24",
+    icon: Zap
   }
 ];
 
 export default function UsageVisualizations() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl mt-12 mb-20">
-      {visualizations.map((v, i) => (
-        <motion.div
-          key={i}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: i * 0.1, duration: 0.5 }}
-          className="group relative bg-zinc-900/50 border border-zinc-800 rounded-3xl p-8 hover:bg-zinc-900 hover:border-zinc-700 transition-all duration-300"
-        >
-          <div className={`w-12 h-12 rounded-2xl mb-6 flex items-center justify-center text-2xl bg-${v.color}-500/10 text-${v.color}-400 group-hover:scale-110 transition-transform duration-300`}>
-            {v.icon}
-          </div>
-          <h4 className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-2">{v.subtitle}</h4>
-          <h3 className="text-xl font-bold text-white mb-4">{v.title}</h3>
-          <p className="text-sm text-zinc-400 leading-relaxed">
-            {v.description}
-          </p>
-          
-          {/* Subtle Glow Effect */}
-          <div className={`absolute -inset-px rounded-3xl bg-gradient-to-br from-${v.color}-500/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none`} />
-        </motion.div>
-      ))}
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-[1280px]">
+      {visualizations.map((v, i) => {
+        const Icon = v.icon;
+        return (
+          <motion.div
+            key={i}
+            whileHover={{
+              y: -6,
+              transition: { duration: 0.3, ease: [0.23, 1, 0.32, 1] }
+            }}
+            style={{
+              '--hover-accent': v.color,
+              '--hover-accent-shadow': `${v.color}20`
+            } as any}
+            className="group relative backdrop-blur-[22px] border border-white/[0.16] rounded-[18px] p-[24px_22px] min-h-[260px] max-w-[300px] flex flex-col items-start text-left transition-all duration-300 hover:border-[var(--hover-accent)] hover:shadow-[0_20px_50px_var(--hover-accent-shadow)] cursor-default overflow-hidden"
+            tabIndex={0}
+          >
+            {/* Background Internal Gradient */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/[0.08] to-white/[0.04] -z-10" />
+
+            {/* Neon Icon */}
+            <div
+              className="mb-[16px] p-0"
+              style={{
+                color: v.color,
+                filter: `drop-shadow(0 0 10px ${v.color}99)`
+              }}
+            >
+              <Icon size={24} strokeWidth={1.5} />
+            </div>
+
+            <h3 className="font-satoshi text-[20px] font-semibold text-[#FFFFFF] mb-[12px] leading-[1.35] tracking-normal">
+              {v.title}
+            </h3>
+
+            <p className="font-satoshi text-[16px] font-medium text-white/78 leading-[1.7] pb-[8px]">
+              {v.description}
+            </p>
+
+            {/* Implicit glow effect base layer */}
+            <div className="absolute inset-0 pointer-events-none transition-opacity duration-500 opacity-0 group-hover:opacity-10"
+              style={{ background: `radial-gradient(circle at 10% 10%, ${v.color} 0%, transparent 50%)` }} />
+          </motion.div>
+        );
+      })}
     </div>
   );
 }

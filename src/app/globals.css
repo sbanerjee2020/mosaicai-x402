@@ -3,34 +3,105 @@
 @theme {
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-    /* Premium Dark Theme (Enforced) */
-    --background: #09090b;
-    /* zinc-950 */
-    --foreground: #ffffff;
+    /* Authoritative Design Tokens - FINAL SPEC */
+    --bg-main: #0B0F14;
+    --bg-card: rgba(255, 255, 255, 0.06);
+    --border-default: rgba(255, 255, 255, 0.14);
+
+    /* Final Typography Stack */
+    --font-skmodernist: 'SK Modernist', system-ui, -apple-system, sans-serif;
+    --font-geistmono: 'Geist Mono', system-ui, sans-serif;
+    --font-satoshi: 'Satoshi', var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+    --text-primary: #FFFFFF;
+    --text-secondary: rgba(255, 255, 255, 0.75);
+    --text-muted: rgba(255, 255, 255, 0.6);
+
+    --foreground: var(--text-primary);
+    --background: var(--bg-main);
+}
+
+/* Layer 1: Background Image (5K Crisp) */
+.bg-layer-1 {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background-image: url('/hero-bg.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+/* Layer 2: Contrast Control Overlay */
+.bg-layer-2 {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(circle at center,
+            rgba(11, 15, 20, 0.45) 0%,
+            rgba(11, 15, 20, 0.75) 70%);
+}
+
+/* Glass UI Component Specification */
+.glass-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--border-default);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+    border-radius: 18px;
+    transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+/* Fallback for glass-card */
+@supports not (backdrop-filter: blur(1px)) {
+    .glass-card {
+        background: #181D26;
+    }
+}
+
+/* Typography Helpers */
+.font-skmodernist {
+    font-family: var(--font-skmodernist);
+}
+
+.font-geistmono {
+    font-family: var(--font-geistmono);
+}
+
+.font-geist {
+    font-family: var(--font-geist);
+}
+
+.font-satoshi {
+    font-family: var(--font-satoshi);
 }
 
 body {
     color: var(--foreground);
     background: var(--background);
-    font-family: var(--font-sans);
+    font-family: var(--font-geistmono);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    overflow-x: hidden;
 }
 
-button,
-[role="button"] {
+button {
+    font-family: var(--font-satoshi);
     cursor: pointer;
 }
 
 button:disabled {
     cursor: not-allowed;
-    opacity: 0.7;
+}
+
+[role="button"] {
+    cursor: pointer;
 }
 
 /* Custom Gradients & Utilities */
