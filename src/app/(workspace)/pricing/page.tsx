@@ -66,7 +66,7 @@ export default function PricingPage() {
                     <motion.h1 
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-4xl md:text-6xl font-black tracking-tight leading-tight"
+                        className="text-3xl md:text-5xl font-black tracking-tight leading-tight"
                     >
                         Premium intelligence, <br />
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400">on your terms.</span>
@@ -76,7 +76,7 @@ export default function PricingPage() {
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
-                        className="text-zinc-500 text-lg max-w-2xl mx-auto font-medium"
+                        className="text-zinc-500 text-base max-w-2xl mx-auto font-medium"
                     >
                         Purchase credits on-demand. Each credit provides access to high-fidelity AI models and autonomous agent workflows.
                     </motion.p>
@@ -90,7 +90,7 @@ export default function PricingPage() {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 + i * 0.1 }}
-                            className={`relative group p-8 rounded-3xl border transition-all duration-500 hover:scale-[1.02] ${
+                            className={`relative group p-6 rounded-3xl border transition-all duration-500 hover:scale-[1.02] ${
                                 bundle.popular 
                                 ? 'bg-zinc-900 border-indigo-500/50 shadow-2xl shadow-indigo-500/10' 
                                 : 'bg-zinc-900/50 border-zinc-800 hover:border-zinc-700'
@@ -102,15 +102,15 @@ export default function PricingPage() {
                                 </div>
                             )}
 
-                            <div className="mb-8">
-                                <h3 className="text-zinc-400 text-sm font-bold uppercase tracking-widest mb-2">{bundle.name}</h3>
+                            <div className="mb-6">
+                                <h3 className="text-zinc-400 text-xs font-bold uppercase tracking-widest mb-1">{bundle.name}</h3>
                                 <div className="flex items-baseline gap-1">
-                                    <span className="text-4xl font-black">{bundle.credits}</span>
-                                    <span className="text-zinc-500 font-bold">Credits</span>
+                                    <span className="text-3xl font-black">{bundle.credits}</span>
+                                    <span className="text-zinc-500 text-sm font-bold">Credits</span>
                                 </div>
-                                <div className="mt-4 flex items-center gap-2">
-                                    <span className="text-2xl font-bold">${bundle.price}</span>
-                                    <span className="text-zinc-600 text-sm">USD</span>
+                                <div className="mt-3 flex items-center gap-2">
+                                    <span className="text-xl font-bold">${bundle.price}</span>
+                                    <span className="text-zinc-600 text-xs">USD</span>
                                 </div>
                             </div>
 

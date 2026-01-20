@@ -38,22 +38,22 @@ export default function Home() {
         <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-green-400/10 rounded-full blur-[100px]" />
       </div>
 
-      <motion.div 
+        <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative z-10 w-full max-w-6xl flex flex-col items-center mt-32 px-6"
+            className="relative z-10 w-full max-w-6xl flex flex-col items-center mt-20 px-6"
         >
-            <div className="text-center mb-16">
-                <h1 className="text-5xl md:text-7xl font-bold tracking-tighter mb-6 bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">
+            <div className="text-center mb-10">
+                <h1 className="text-4xl md:text-6xl font-bold tracking-tighter mb-4 bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">
                     Intelligence for the <br /> New Real Estate Economy
                 </h1>
-                <p className="text-xl text-zinc-400 max-w-2xl mx-auto mb-10">
+                <p className="text-lg text-zinc-400 max-w-2xl mx-auto mb-8">
                     Mosaic AI leverages the Micro Payment Protocol to deliver autonomous agents for property marketing, legal analysis, and protocol-native payments.
                 </p>
                 <button 
                     onClick={handleExplore}
                     disabled={isConnecting}
-                    className="px-10 py-4 bg-white text-black font-bold rounded-2xl hover:bg-zinc-200 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-white/10 disabled:opacity-70"
+                    className="px-8 py-3 bg-white text-black font-bold rounded-xl hover:bg-zinc-200 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-white/10 disabled:opacity-70"
                 >
                     {isConnecting ? "Connecting Wallet..." : (isConnected ? "Enter Workspace" : "Connect Wallet to Explore")}
                 </button>

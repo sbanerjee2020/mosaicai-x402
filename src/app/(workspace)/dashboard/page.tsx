@@ -62,8 +62,8 @@ export default function Dashboard() {
                 {/* --- VIEW: CREATE (DASHBOARD) --- */}
                 {currentView === 'create' && (
                     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                        <div className="mb-12 text-center pt-8">
-                            <h1 className="text-4xl font-extrabold mb-4 bg-gradient-to-r from-white to-zinc-500 bg-clip-text text-transparent">
+                        <div className="mb-8 text-center pt-4">
+                            <h1 className="text-3xl font-extrabold mb-3 bg-gradient-to-r from-white to-zinc-500 bg-clip-text text-transparent">
                                 What would you like to create?
                             </h1>
                             <p className="text-zinc-500 text-lg max-w-2xl mx-auto">
@@ -71,16 +71,16 @@ export default function Dashboard() {
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                              {/* LEASE AGENT */}
                              {/* ... KEEP BUTTONS AS IS, JUST WRAPPING ... */}
-                             <button onClick={() => handleCreateTask('lease')} className="group relative bg-zinc-900 border border-zinc-800 p-8 rounded-[2rem] text-left hover:-translate-y-1 transition-all duration-300 hover:shadow-2xl hover:shadow-green-900/20 overflow-hidden">
+                             <button onClick={() => handleCreateTask('lease')} className="group relative bg-zinc-900 border border-zinc-800 p-6 rounded-3xl text-left hover:-translate-y-1 transition-all duration-300 hover:shadow-2xl hover:shadow-green-900/20 overflow-hidden">
                                 <div className="absolute inset-0 bg-green-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                                <div className="w-16 h-16 bg-green-500/10 rounded-2xl flex items-center justify-center mb-8 text-green-500 group-hover:scale-110 transition-transform duration-500 relative z-10 border border-green-500/20">
-                                    <FileText className="w-8 h-8" />
+                                <div className="w-12 h-12 bg-green-500/10 rounded-xl flex items-center justify-center mb-6 text-green-500 group-hover:scale-110 transition-transform duration-500 relative z-10 border border-green-500/20">
+                                    <FileText className="w-6 h-6" />
                                 </div>
-                                <h3 className="text-2xl font-bold mb-3 text-white group-hover:text-green-400 transition-colors relative z-10">Lease Analysis</h3>
-                                <p className="text-zinc-400 leading-relaxed mb-8 relative z-10">
+                                <h3 className="text-xl font-bold mb-2 text-white group-hover:text-green-400 transition-colors relative z-10">Lease Analysis</h3>
+                                <p className="text-sm text-zinc-400 leading-relaxed mb-6 relative z-10">
                                     Extract financial terms, critical clauses, and risk factors from PDF documents in seconds.
                                 </p>
                                 <span className="inline-flex items-center gap-2 text-sm font-bold text-green-500 relative z-10 group-hover:translate-x-2 transition-transform">
@@ -90,13 +90,13 @@ export default function Dashboard() {
 
                              {/* PODCAST AGENT */}
                              {/* ... */}
-                             <button onClick={() => handleCreateTask('podcast')} className="group relative bg-zinc-900 border border-zinc-800 p-8 rounded-[2rem] text-left hover:-translate-y-1 transition-all duration-300 hover:shadow-2xl hover:shadow-purple-900/20 overflow-hidden">
+                             <button onClick={() => handleCreateTask('podcast')} className="group relative bg-zinc-900 border border-zinc-800 p-6 rounded-3xl text-left hover:-translate-y-1 transition-all duration-300 hover:shadow-2xl hover:shadow-purple-900/20 overflow-hidden">
                                 <div className="absolute inset-0 bg-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                                <div className="w-16 h-16 bg-purple-500/10 rounded-2xl flex items-center justify-center mb-8 text-purple-500 group-hover:scale-110 transition-transform duration-500 relative z-10 border border-purple-500/20">
-                                    <Mic className="w-8 h-8" />
+                                <div className="w-12 h-12 bg-purple-500/10 rounded-xl flex items-center justify-center mb-6 text-purple-500 group-hover:scale-110 transition-transform duration-500 relative z-10 border border-purple-500/20">
+                                    <Mic className="w-6 h-6" />
                                 </div>
-                                <h3 className="text-2xl font-bold mb-3 text-white group-hover:text-purple-400 transition-colors relative z-10">Podcast Generator</h3>
-                                <p className="text-zinc-400 leading-relaxed mb-8 relative z-10">
+                                <h3 className="text-xl font-bold mb-2 text-white group-hover:text-purple-400 transition-colors relative z-10">Podcast Generator</h3>
+                                <p className="text-sm text-zinc-400 leading-relaxed mb-6 relative z-10">
                                     Turn complex real estate documents into engaging 2-person podcast scripts instantly.
                                 </p>
                                 <span className="inline-flex items-center gap-2 text-sm font-bold text-purple-500 relative z-10 group-hover:translate-x-2 transition-transform">
@@ -105,13 +105,13 @@ export default function Dashboard() {
                              </button>
 
                              {/* MARKETING AGENT */}
-                             <button onClick={() => handleCreateTask('marketing')} className="group relative bg-zinc-900 border border-zinc-800 p-8 rounded-[2rem] text-left hover:-translate-y-1 transition-all duration-300 hover:shadow-2xl hover:shadow-blue-900/20 overflow-hidden">
+                              <button onClick={() => handleCreateTask('marketing')} className="group relative bg-zinc-900 border border-zinc-800 p-6 rounded-3xl text-left hover:-translate-y-1 transition-all duration-300 hover:shadow-2xl hover:shadow-blue-900/20 overflow-hidden">
                                 <div className="absolute inset-0 bg-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                                <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-8 text-blue-500 group-hover:scale-110 transition-transform duration-500 relative z-10 border border-blue-500/20">
-                                    <Zap className="w-8 h-8" />
+                                <div className="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center mb-6 text-blue-500 group-hover:scale-110 transition-transform duration-500 relative z-10 border border-blue-500/20">
+                                    <Zap className="w-6 h-6" />
                                 </div>
-                                <h3 className="text-2xl font-bold mb-3 text-white group-hover:text-blue-400 transition-colors relative z-10">OM Creator</h3>
-                                <p className="text-zinc-400 leading-relaxed mb-8 relative z-10">
+                                <h3 className="text-xl font-bold mb-2 text-white group-hover:text-blue-400 transition-colors relative z-10">OM Creator</h3>
+                                <p className="text-sm text-zinc-400 leading-relaxed mb-6 relative z-10">
                                     Transform property photos and details into high-conversion, professional offering memorandums.
                                 </p>
                                 <span className="inline-flex items-center gap-2 text-sm font-bold text-blue-500 relative z-10 group-hover:translate-x-2 transition-transform">
