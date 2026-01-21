@@ -4,6 +4,7 @@ import { ethers, BrowserProvider, Contract } from "ethers";
 import WorkflowVisualizer from "./WorkflowVisualizer";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements, ExpressCheckoutElement, LinkAuthenticationElement } from "@stripe/react-stripe-js";
+import { useTheme } from "next-themes";
 import { useWallet } from "@/context/WalletContext";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "");
@@ -115,6 +116,7 @@ export default function PaymentModal({
   taskId,
 }: PaymentModalProps) {
   const { address: wallet, chainId, refreshCredits, refreshBalance, credits } = useWallet();
+  const { resolvedTheme } = useTheme();
   const [status, setStatus] = useState<"negotiating" | "paying" | "verified" | "delivering">("negotiating");
   const [balance, setBalance] = useState("0.00");
   const [tokenBalance, setTokenBalance] = useState<string | null>(null);
@@ -261,44 +263,44 @@ export default function PaymentModal({
   const isWrongNetwork = !!(chainId && !SUPPORTED_CHAIN_IDS.includes(chainId));
 
   return (
-    <div className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center z-50 backdrop-blur-sm">
-      <div className="bg-zinc-900 border border-zinc-800 p-6 md:p-8 rounded-2xl max-w-lg w-full shadow-2xl shadow-blue-500/10 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-white/40 dark:bg-zinc-950/80 flex items-center justify-center z-50 backdrop-blur-sm">
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 md:p-8 rounded-2xl max-w-lg w-full shadow-2xl shadow-blue-500/10 max-h-[90vh] overflow-y-auto">
         
-        <div className="flex justify-between items-start mb-6">
-            <h2 className="text-2xl font-bold text-white">Secure Payment</h2>
-            <button onClick={onCancel} className="text-slate-400 hover:text-white">✕</button>
+        <div className="flex justify-between items-start mb-6 text-zinc-900 dark:text-white">
+            <h2 className="text-2xl font-bold">Secure Payment</h2>
+            <button onClick={onCancel} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white">✕</button>
         </div>
 
         <WorkflowVisualizer status={visualStatus} />
 
         {/* Wallet & Amount Summary */}
         <div className="grid grid-cols-2 gap-2 mb-6">
-            <div className="bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50">
-                <span className="text-zinc-500 text-[9px] uppercase tracking-widest mb-1 block">Account</span>
-                <span className="text-[10px] font-mono text-zinc-300 truncate block">
+            <div className="bg-zinc-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-zinc-100 dark:border-zinc-700/50">
+                <span className="text-zinc-600 dark:text-zinc-500 text-[9px] uppercase tracking-widest mb-1 block">Account</span>
+                <span className="text-[10px] font-mono text-zinc-900 dark:text-zinc-300 truncate block">
                     {wallet ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : "N/A"}
                 </span>
             </div>
-            <div className="bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50 text-right">
-                <span className="text-zinc-500 text-[9px] uppercase tracking-widest mb-1 block">Balance</span>
+            <div className="bg-zinc-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-zinc-100 dark:border-zinc-700/50 text-right">
+                <span className="text-zinc-600 dark:text-zinc-500 text-[9px] uppercase tracking-widest mb-1 block">Balance</span>
                 <div className="flex flex-col items-end">
-                    <span className="text-[10px] font-bold text-blue-400 leading-tight">{balance} ETH</span>
-                    <span className="text-[9px] text-zinc-500 leading-tight">{credits} Credits</span>
+                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 leading-tight">{balance} ETH</span>
+                    <span className="text-[9px] text-zinc-600 dark:text-zinc-500 leading-tight">{credits} Credits</span>
                 </div>
             </div>
             
-            <div className="col-span-2 bg-gradient-to-br from-zinc-800 to-zinc-900 p-4 rounded-xl border border-zinc-700 flex justify-between items-center shadow-lg">
-                <span className="text-zinc-400 text-xs font-medium">Total Resource Cost</span>
+            <div className="col-span-2 bg-gradient-to-br from-zinc-100 to-zinc-200 dark:from-zinc-800 dark:to-zinc-900 p-4 rounded-xl border border-zinc-200 dark:border-zinc-700 flex justify-between items-center shadow-lg">
+                <span className="text-zinc-600 dark:text-zinc-400 text-xs font-bold">Total Resource Cost</span>
                 <div className="text-right">
                     {paymentMethod === "ETH" ? (
                         <>
-                            <span className="text-xl font-mono text-white block leading-none">Ξ {ethCost}</span>
-                            <span className="text-[10px] text-blue-400 font-bold uppercase tracking-tighter">ETH Network</span>
+                            <span className="text-xl font-mono text-zinc-900 dark:text-white block leading-none">Ξ {ethCost}</span>
+                            <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold uppercase tracking-tighter">ETH Network</span>
                         </>
                     ) : (
                         <>
-                            <span className="text-xl font-mono text-white block leading-none">${price}</span>
-                            <span className="text-[10px] text-green-400 font-bold uppercase tracking-tighter">USD Equiv</span>
+                            <span className="text-xl font-mono text-zinc-900 dark:text-white block leading-none">${price}</span>
+                            <span className="text-[10px] text-green-600 dark:text-green-400 font-bold uppercase tracking-tighter">USD Equiv</span>
                         </>
                     )}
                 </div>
@@ -306,16 +308,16 @@ export default function PaymentModal({
         </div>
         
         {/* Method Selector */}
-        <div className="flex gap-2 mb-6 bg-zinc-800 p-1 rounded-lg border border-zinc-700">
+        <div className="flex gap-2 mb-6 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg border border-zinc-200 dark:border-zinc-700">
             <button 
                 onClick={() => setPaymentMethod("ETH")}
-                className={`flex-1 py-2 text-xs font-medium rounded-md transition-all ${paymentMethod === "ETH" ? "bg-zinc-700 text-white shadow-sm" : "text-zinc-400 hover:text-zinc-200"}`}
+                className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${paymentMethod === "ETH" ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm" : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"}`}
             >
                 Crypto (ETH)
             </button>
             <button 
                 onClick={() => setPaymentMethod("CARD")}
-                className={`flex-1 py-2 text-xs font-medium rounded-md transition-all ${paymentMethod === "CARD" ? "bg-zinc-700 text-white shadow-sm" : "text-zinc-400 hover:text-zinc-200"}`}
+                className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${paymentMethod === "CARD" ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm" : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"}`}
             >
                 Card / Wallet
             </button>
@@ -325,7 +327,7 @@ export default function PaymentModal({
         {paymentMethod === "CARD" ? (
             <div className="mb-4 min-h-[200px]">
                 {clientSecret && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ? (
-                    <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: 'night', labels: 'floating' } }}>
+                    <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: resolvedTheme === 'dark' ? 'night' : 'stripe', labels: 'floating' } }}>
                         <CheckoutForm amount={price} clientSecret={clientSecret} onSuccess={handleStripeSuccess} onError={setError} />
                     </Elements>
                 ) : (
@@ -351,12 +353,12 @@ export default function PaymentModal({
                 <button
                     onClick={handlePayCrypto}
                     disabled={status !== "negotiating" || isWrongNetwork}
-                    className="w-full px-4 py-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 transition-opacity font-medium shadow-lg disabled:opacity-50"
+                    className="w-full px-4 py-4 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-black hover:opacity-90 transition-opacity font-bold shadow-lg disabled:opacity-50"
                 >
                     {status === "paying" ? "Confirm in Wallet..." : `Pay with Wallet`}
                 </button>
                  {wallet && (
-                    <div className="text-center text-[10px] text-zinc-600 font-mono">
+                    <div className="text-center text-[10px] text-zinc-500 dark:text-zinc-600 font-mono">
                         Wallet Connected: {wallet.slice(0,6)}...{wallet.slice(-4)}
                     </div>
                 )}

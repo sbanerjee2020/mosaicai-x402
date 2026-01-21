@@ -80,10 +80,10 @@ function TaskCard({ site, animFrame, viewMode = 'grid' }: { site: DARRecord; ani
             className={`group block w-full ${isProcessing || isFailed ? 'cursor-default' : 'cursor-pointer'}`}
             onClick={(e) => (isProcessing || isFailed) && e.preventDefault()}
         >
-            <div className={`flex items-center gap-4 p-3 bg-zinc-900 border border-zinc-800 rounded-xl hover:bg-zinc-800 transition-all ${!isProcessing && !isFailed ? hoverColor : ''}`}>
+            <div className={`flex items-center gap-4 p-3 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all ${!isProcessing && !isFailed ? hoverColor : ''}`}>
                 
                 {/* Icon Box */}
-                <div className="w-12 h-12 shrink-0 bg-zinc-950 rounded-lg flex items-center justify-center text-2xl border border-zinc-800">
+                <div className="w-12 h-12 shrink-0 bg-zinc-100 dark:bg-zinc-950 rounded-lg flex items-center justify-center text-2xl border border-zinc-200 dark:border-zinc-800">
                     {site.data?.imageUrl && !isLease && !isPodcast ? (
                         <Image src={site.data.imageUrl} alt="P" fill className="object-cover rounded-lg" />
                     ) : iconDisplay}
@@ -95,19 +95,19 @@ function TaskCard({ site, animFrame, viewMode = 'grid' }: { site: DARRecord; ani
                         <span className={`text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border ${typeColorClass}`}>
                             {typeLabel}
                         </span>
-                        {isProcessing && <span className="text-[10px] text-green-400 animate-pulse">Processing...</span>}
-                        {isFailed && <span className="text-[10px] text-red-500">Failed</span>}
+                        {isProcessing && <span className="text-[10px] text-green-600 dark:text-green-400 animate-pulse">Processing...</span>}
+                        {isFailed && <span className="text-[10px] text-red-600 dark:text-red-500">Failed</span>}
                     </div>
                     {isLease ? (
-                        <h3 className={`text-sm font-bold text-white truncate ${!isProcessing && titleColor}`}>
+                        <h3 className={`text-sm font-bold text-zinc-900 dark:text-white truncate ${!isProcessing && titleColor}`}>
                              {site.leaseData?.tenantName || "Untitled Lease"}
                         </h3>
                     ) : isPodcast ? (
-                        <h3 className={`text-sm font-bold text-white truncate ${!isProcessing && titleColor}`}>
+                        <h3 className={`text-sm font-bold text-zinc-900 dark:text-white truncate ${!isProcessing && titleColor}`}>
                              {site.podcastData?.title || "Untitled Podcast"}
                         </h3>
                     ) : (
-                         <h3 className={`text-sm font-bold text-white truncate ${!isProcessing && titleColor}`}>
+                         <h3 className={`text-sm font-bold text-zinc-900 dark:text-white truncate ${!isProcessing && titleColor}`}>
                              {site.data?.address || "Untitled Property"}
                         </h3>
                     )}
@@ -138,14 +138,14 @@ function TaskCard({ site, animFrame, viewMode = 'grid' }: { site: DARRecord; ani
       className={`group ${isProcessing || isFailed ? 'cursor-default' : 'cursor-pointer'}`}
       onClick={(e) => (isProcessing || isFailed) && e.preventDefault()}
     >
-      <div className={`relative bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden ${!isProcessing && !isFailed ? hoverColor : ''} transition-all duration-300 flex flex-col aspect-[4/5] ${!isProcessing && !isFailed ? 'hover:scale-105 hover:shadow-xl' : ''}`}>
+      <div className={`relative bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden ${!isProcessing && !isFailed ? hoverColor : ''} transition-all duration-300 flex flex-col aspect-[4/5] ${!isProcessing && !isFailed ? 'hover:scale-105 hover:shadow-xl' : ''}`}>
         
         {/* PROCESSING OVERLAY */}
         {isProcessing && (
-          <div className="absolute inset-0 z-20 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4">
-            <Loader2 className="w-8 h-8 text-white animate-spin mb-3" />
-            <p className="text-xs font-bold text-white uppercase tracking-widest mb-1">{agentName}</p>
-            <p className="text-[10px] text-green-400 font-mono animate-pulse">
+          <div className="absolute inset-0 z-20 bg-zinc-100/80 dark:bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4">
+            <Loader2 className="w-8 h-8 text-zinc-900 dark:text-white animate-spin mb-3" />
+            <p className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-widest mb-1">{agentName}</p>
+            <p className="text-[10px] text-green-600 dark:text-green-400 font-mono animate-pulse">
               {processingTexts[animFrame % processingTexts.length]}
             </p>
           </div>
@@ -160,16 +160,16 @@ function TaskCard({ site, animFrame, viewMode = 'grid' }: { site: DARRecord; ani
         )}
 
         {/* Image / Icon Header */}
-        <div className="relative flex-1 bg-zinc-950 min-h-0">
+        <div className="relative flex-1 bg-zinc-100 dark:bg-zinc-950 min-h-0">
           {isLease ? (
-            <div className="flex flex-col items-center justify-center h-full bg-zinc-900/50 p-4 text-center">
+            <div className="flex flex-col items-center justify-center h-full bg-zinc-50 dark:bg-zinc-900/50 p-4 text-center">
               <span className="text-3xl mb-2 group-hover:scale-125 transition-transform duration-300">📄</span>
               <span className="text-[10px] font-bold text-mosaic-green uppercase tracking-widest bg-green-500/10 px-2 py-0.5 rounded-full border border-green-500/20">Lease Analysis</span>
             </div>
           ) : isPodcast ? (
-            <div className="flex flex-col items-center justify-center h-full bg-zinc-900/50 p-4 text-center">
+            <div className="flex flex-col items-center justify-center h-full bg-zinc-50 dark:bg-zinc-900/50 p-4 text-center">
               <span className="text-3xl mb-2 group-hover:scale-125 transition-transform duration-300">🎙️</span>
-              <span className="text-[10px] font-bold text-purple-400 uppercase tracking-widest bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">Podcast Agent</span>
+              <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-widest bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">Podcast Agent</span>
             </div>
           ) : site.data?.imageUrl ? (
             <Image 
@@ -192,54 +192,54 @@ function TaskCard({ site, animFrame, viewMode = 'grid' }: { site: DARRecord; ani
         </div>
 
         {/* Content - Compact */}
-        <div className="p-3 bg-zinc-900 border-t border-zinc-800">
+        <div className="p-3 bg-zinc-50 dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800">
           {isLease ? (
             <>
-              <h3 className={`text-sm font-bold text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
+              <h3 className={`text-sm font-bold text-zinc-900 dark:text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
                 {site.leaseData?.tenantName || "Untitled"}
               </h3>
-              <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
+              <p className="text-zinc-600 dark:text-zinc-500 text-[10px] line-clamp-1 h-4">
                 {site.leaseData?.landlordName || "N/A"}
               </p>
             </>
           ) : isPodcast ? (
             <>
-              <h3 className={`text-sm font-bold text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
+              <h3 className={`text-sm font-bold text-zinc-900 dark:text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
                 {site.podcastData?.title || "Untitled Podcast"}
               </h3>
-              <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
+              <p className="text-zinc-600 dark:text-zinc-500 text-[10px] line-clamp-1 h-4">
                 {site.podcastData?.summary || "Real Estate Discussion"}
               </p>
             </>
           ) : (
             <>
-              <h3 className={`text-sm font-bold text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
+              <h3 className={`text-sm font-bold text-zinc-900 dark:text-white mb-0.5 ${!isProcessing && titleColor} transition-colors line-clamp-1`}>
                 {site.data?.address || "Untitled"}
               </h3>
-              <p className="text-zinc-500 text-[10px] line-clamp-1 h-4">
+              <p className="text-zinc-600 dark:text-zinc-500 text-[10px] line-clamp-1 h-4">
                 {site.data?.price ? `$${site.data.price.toLocaleString()}` : "Price Upon Request"}
               </p>
             </>
           )}
 
           {/* Spent / Type info */}
-          <div className="flex justify-between items-center mt-3 pt-2 border-t border-zinc-800/50">
+          <div className="flex justify-between items-center mt-3 pt-2 border-t border-zinc-200 dark:border-zinc-800/50">
              <div className="flex items-center gap-1.5">
                 {paymentInfo.amount ? (
                     <>
-                        {paymentInfo.icon && <paymentInfo.icon className="w-3 h-3 text-zinc-400" />}
-                        <span className="text-[9px] font-mono text-zinc-400 font-bold">
+                        {paymentInfo.icon && <paymentInfo.icon className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />}
+                        <span className="text-[9px] font-mono text-zinc-600 dark:text-zinc-400 font-bold">
                             {paymentInfo.amount}
                         </span>
                     </>
                 ) : (
                     <>
                         <div className="w-1.5 h-1.5 rounded-full bg-blue-500/50" />
-                        <span className="text-[9px] font-mono text-zinc-400">Trial</span>
+                        <span className="text-[9px] font-mono text-zinc-600 dark:text-zinc-400">Trial</span>
                     </>
                 )}
              </div>
-             <span className="text-[8px] text-zinc-600 bg-zinc-800/50 px-1.5 py-0.5 rounded uppercase tracking-widest font-bold">
+             <span className="text-[8px] text-zinc-600 dark:text-zinc-400 bg-zinc-200 dark:bg-zinc-800/50 px-1.5 py-0.5 rounded uppercase tracking-widest font-bold">
                {site.agentType}
              </span>
           </div>
@@ -324,10 +324,10 @@ export default function MicrositeList({ refreshTrigger, filter = "all", viewMode
           {/* Header remains for Active Tasks or remove? User wants 1 header. Active Tasks is separate section. Keep it. */}
           <div className="flex items-center gap-3 mb-6">
             <div className="relative">
-              <Zap className="w-5 h-5 text-green-400" />
-              <div className="absolute inset-0 text-green-400 blur-sm animate-pulse"><Zap className="w-5 h-5" /></div>
+              <Zap className="w-5 h-5 text-green-600 dark:text-green-400" />
+              <div className="absolute inset-0 text-green-600 dark:text-green-400 blur-sm animate-pulse"><Zap className="w-5 h-5" /></div>
             </div>
-            <h2 className="text-xl font-bold text-white tracking-tight">Active Agents</h2>
+            <h2 className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight">Active Agents</h2>
             <div className="h-[1px] flex-1 bg-gradient-to-r from-green-500/20 to-transparent ml-4" />
           </div>
           
@@ -350,7 +350,7 @@ export default function MicrositeList({ refreshTrigger, filter = "all", viewMode
             ))}
           </div>
         ) : (
-          <div className="border border-dashed border-zinc-800 rounded-2xl p-12 text-center text-zinc-600">
+          <div className="border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl p-12 text-center text-zinc-600 dark:text-zinc-500">
             No history yet. Start a new analysis above.
           </div>
         )}

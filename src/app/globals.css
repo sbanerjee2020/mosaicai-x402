@@ -7,20 +7,41 @@
     --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-:root {
-    /* Authoritative Design Tokens - FINAL SPEC */
-    --bg-main: #0B0F14;
-    --bg-card: rgba(255, 255, 255, 0.06);
-    --border-default: rgba(255, 255, 255, 0.14);
+/* Force Tailwind v4 to use .dark class for dark: variant */
+@variant dark (&:where(.dark, .dark *));
 
-    /* Final Typography Stack */
+:root {
+    /* Light Mode Tokens */
+    --bg-main: #FFFFFF;
+    --bg-card: rgba(0, 0, 0, 0.04);
+    --border-default: rgba(0, 0, 0, 0.1);
+
+    /* Typography */
     --font-skmodernist: 'SK Modernist', system-ui, -apple-system, sans-serif;
     --font-geistmono: 'Geist Mono', system-ui, sans-serif;
     --font-satoshi: 'Satoshi', var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
+    --text-primary: #09090B;
+    --text-secondary: rgba(0, 0, 0, 0.65);
+    --text-muted: rgba(0, 0, 0, 0.45);
+
+    --bg-gradient: radial-gradient(circle at center, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.75) 70%);
+
+    --foreground: var(--text-primary);
+    --background: var(--bg-main);
+}
+
+.dark {
+    /* Dark Mode Tokens */
+    --bg-main: #0B0F14;
+    --bg-card: rgba(255, 255, 255, 0.06);
+    --border-default: rgba(255, 255, 255, 0.14);
+
     --text-primary: #FFFFFF;
     --text-secondary: rgba(255, 255, 255, 0.75);
     --text-muted: rgba(255, 255, 255, 0.6);
+
+    --bg-gradient: radial-gradient(circle at center, rgba(11, 15, 20, 0.45) 0%, rgba(11, 15, 20, 0.75) 70%);
 
     --foreground: var(--text-primary);
     --background: var(--bg-main);
@@ -42,9 +63,7 @@
     position: fixed;
     inset: 0;
     z-index: -1;
-    background: radial-gradient(circle at center,
-            rgba(11, 15, 20, 0.45) 0%,
-            rgba(11, 15, 20, 0.75) 70%);
+    background: var(--bg-gradient);
 }
 
 /* Glass UI Component Specification */
@@ -53,15 +72,19 @@
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
     border: 1px solid var(--border-default);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.25);
     border-radius: 18px;
     transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.dark .glass-card {
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
 }
 
 /* Fallback for glass-card */
 @supports not (backdrop-filter: blur(1px)) {
     .glass-card {
-        background: #181D26;
+        background: var(--bg-main);
     }
 }
 
@@ -106,9 +129,10 @@ button:disabled {
 
 /* Custom Gradients & Utilities */
 .glass-panel {
-    background: rgba(255, 255, 255, 0.03);
+    background: var(--bg-card);
     backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border-default);
 }
 
 .text-gradient {

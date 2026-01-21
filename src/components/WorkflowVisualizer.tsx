@@ -10,13 +10,13 @@ export default function WorkflowVisualizer({ status }: { status: "negotiating" |
   };
 
   return (
-    <div className="w-full py-8 text-center relative overflow-hidden bg-zinc-950/50 rounded-xl border border-dashed border-zinc-800 mb-6">
+    <div className="w-full py-8 text-center relative overflow-hidden bg-zinc-50 dark:bg-zinc-950/50 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 mb-6 transition-colors">
       
       {/* Background Pulse */}
       {status === "paying" && (
         <motion.div 
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 0.2, 0] }}
+            animate={{ opacity: [0, 0.1, 0] }}
             transition={{ repeat: Infinity, duration: 2 }}
             className="absolute inset-0 bg-blue-500/10 pointer-events-none"
         />
@@ -26,7 +26,7 @@ export default function WorkflowVisualizer({ status }: { status: "negotiating" |
         
         {/* User Agent */}
         <div className="flex flex-col items-center gap-2">
-            <div className="w-16 h-16 rounded-full bg-zinc-800 border-2 border-zinc-700 flex items-center justify-center relative">
+            <div className="w-16 h-16 rounded-full bg-white dark:bg-zinc-800 border-2 border-zinc-200 dark:border-zinc-700 flex items-center justify-center relative shadow-sm transition-colors">
                 <span className="text-2xl">👤</span>
                 {status === "paying" && (
                     <motion.div 
@@ -37,15 +37,15 @@ export default function WorkflowVisualizer({ status }: { status: "negotiating" |
                     />
                 )}
             </div>
-            <span className="text-xs font-mono text-zinc-500">Your Agent</span>
+            <span className="text-xs font-bold font-mono text-zinc-600 dark:text-zinc-500 uppercase tracking-widest">Your Agent</span>
         </div>
 
         {/* Connection Line */}
-        <div className="flex-1 h-0.5 bg-zinc-800 relative max-w-[200px]">
+        <div className="flex-1 h-0.5 bg-zinc-200 dark:bg-zinc-800 relative max-w-[200px] transition-colors">
             {/* Moving Packet */}
             {(status === "paying" || status === "delivering") && (
                 <motion.div 
-                    className={`w-3 h-3 rounded-full absolute -top-1.5 ${status === "paying" ? "bg-blue-500 shadow-[0_0_10px_#3b82f6]" : "bg-green-500 shadow-[0_0_10px_#22c55e]"}`}
+                    className={`w-3 h-3 rounded-full absolute -top-1.5 ${status === "paying" ? "bg-blue-600 dark:bg-blue-500 shadow-[0_0_10px_#3b82f6]" : "bg-green-600 dark:bg-green-500 shadow-[0_0_10px_#22c55e]"}`}
                     initial={{ left: status === "paying" ? "0%" : "100%" }}
                     animate={{ left: status === "paying" ? "100%" : "0%" }}
                     transition={{ duration: 1.5, ease: "easeInOut", repeat: Infinity }}
@@ -55,10 +55,10 @@ export default function WorkflowVisualizer({ status }: { status: "negotiating" |
 
         {/* Service Agent */}
         <div className="flex flex-col items-center gap-2">
-            <div className={`w-16 h-16 rounded-full border-2 flex items-center justify-center relative transition-colors duration-500 ${status === "verified" ? "bg-green-900/20 border-green-500" : "bg-zinc-800 border-zinc-700"}`}>
+            <div className={`w-16 h-16 rounded-full border-2 flex items-center justify-center relative shadow-sm transition-all duration-500 ${status === "verified" ? "bg-green-100 dark:bg-green-900/20 border-green-500" : "bg-white dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700"}`}>
                 <span className="text-2xl">🤖</span>
             </div>
-            <span className="text-xs font-mono text-zinc-500">Service Agent</span>
+            <span className="text-xs font-bold font-mono text-zinc-600 dark:text-zinc-500 uppercase tracking-widest">Service Agent</span>
         </div>
 
       </div>

@@ -13,7 +13,7 @@ export default function Home() {
     };
 
     return (
-        <main className="min-h-screen relative overflow-x-hidden selection:bg-blue-500/30">
+        <main className="dark min-h-screen relative overflow-x-hidden selection:bg-blue-500/30">
             {/* Background System - Authoritative Layering */}
             <div className="bg-layer-1" />
             <div className="bg-layer-2" />

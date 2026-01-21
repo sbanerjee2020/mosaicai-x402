@@ -28,7 +28,7 @@ export default function Sidebar() {
     ];
 
     return (
-        <aside className="fixed left-0 top-0 h-screen w-64 bg-[#0B0F14] border-r border-[#242B38] flex flex-col transition-colors z-40">
+        <aside className="fixed left-0 top-0 h-screen w-64 bg-background border-r border-zinc-200 dark:border-zinc-800 flex flex-col transition-colors z-40">
             {/* Logo */}
             <div className="h-16 flex items-center px-6 border-b border-zinc-200 dark:border-zinc-800">
                 <Link href="/dashboard" className="relative w-40 h-10 hover:opacity-80 transition-opacity">
