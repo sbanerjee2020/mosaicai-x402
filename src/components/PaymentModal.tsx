@@ -39,7 +39,7 @@ const CHAINS: Record<string, string> = {
 const SUPPORTED_CHAIN_IDS = Object.keys(CHAINS);
 
 // --- STRIPE CHECKOUT FORM ---
-const CheckoutForm = ({ amount, clientSecret, onSuccess, onError }: { amount: string, clientSecret: string, onSuccess: (tx: string) => void, onError: (msg: string) => void }) => {
+const CheckoutForm = ({ amount, clientSecret, onSuccess, onError, taskId }: { amount: string, clientSecret: string, onSuccess: (tx: string) => void, onError: (msg: string) => void, taskId?: string }) => {
     const stripe = useStripe();
     const elements = useElements();
     const [isProcessing, setIsProcessing] = useState(false);
@@ -54,7 +54,9 @@ const CheckoutForm = ({ amount, clientSecret, onSuccess, onError }: { amount: st
             elements,
             redirect: "if_required",
             confirmParams: { 
-                return_url: window.location.origin + "/payment-success" 
+                return_url: taskId 
+                    ? `${window.location.origin}/create?resumeTaskId=${taskId}`
+                    : window.location.origin + "/payment-success" 
             },
         });
 
@@ -178,7 +180,7 @@ export default function PaymentModal({
       // Top-up Credits if requested
       if (wallet && creditsToBuy > 0) {
           console.log(`[PAYMENT] Crediting ${creditsToBuy} to ${wallet} (Payment: ${txId})`);
-          await fetch("/api/user/credits", {
+          const res = await fetch("/api/user/credits", {
               method: "POST",
               body: JSON.stringify({ 
                   walletAddress: wallet, 
@@ -187,7 +189,8 @@ export default function PaymentModal({
                   paymentId: txId
               })
           });
-          await refreshCredits(); // Update UI immediately
+          const data = await res.json();
+          await refreshCredits(data.credits); // Update UI immediately with confirmed value
           await refreshBalance(); // Update ETH balance too
       }
 
@@ -196,6 +199,37 @@ export default function PaymentModal({
            setStatus("delivering");
            setTimeout(() => onSuccess(txId), 500);
       }, 500);
+  };
+
+  const getFriendlyErrorMessage = (err: any): string => {
+      // Ethers v6 specific error codes
+      if (err.code === "ACTION_REJECTED" || err.code === 4001) {
+             return "Transaction was cancelled.";
+      }
+      
+      // Deep nested MetaMask provider errors
+      if (err.info?.error?.code === 4001) {
+          return "Transaction was cancelled.";
+      }
+
+      const msg = err?.message || JSON.stringify(err);
+      
+      if (msg.includes("user rejected") || msg.includes("User rejected")) {
+          return "Transaction was cancelled.";
+      }
+      if (msg.includes("insufficient funds") || msg.includes("exceeds balance")) {
+          return "Insufficient ETH for transaction + gas.";
+      }
+      if (msg.includes("User denied transaction")) {
+          return "Transaction cancelled by user.";
+      }
+      if (msg.includes("Internal JSON-RPC error")) {
+          return "Wallet error. Please check your network or balance.";
+      }
+      if (msg.includes("nonce too low")) {
+          return "Network busy. Please reset your wallet transaction history.";
+      }
+      return "Payment failed. Please try again.";
   };
 
   const handlePayCrypto = async () => {
@@ -232,7 +266,8 @@ export default function PaymentModal({
         // Top-up Credits if requested
         if (wallet && creditsToBuy > 0) {
              console.log(`[PAYMENT] Crypto Success. Crediting ${creditsToBuy}...`);
-             await fetch("/api/user/credits", {
+             console.log(`[PAYMENT] Crypto Success. Crediting ${creditsToBuy}...`);
+             const res = await fetch("/api/user/credits", {
                  method: "POST",
                  body: JSON.stringify({ 
                      walletAddress: wallet, 
@@ -240,7 +275,8 @@ export default function PaymentModal({
                      plan: 'recharge' 
                  })
              });
-             await refreshCredits();
+             const data = await res.json();
+             await refreshCredits(data.credits);
              await refreshBalance();
         }
 
@@ -251,8 +287,16 @@ export default function PaymentModal({
         }, 500);
 
     } catch (err: any) {
-        console.error(err);
-        setError(err.message?.slice(0, 60) || "Payment Failed");
+        const friendlyMsg = getFriendlyErrorMessage(err);
+        
+        // If simply cancelled, allow it to show in UI but don't spam console
+        if (friendlyMsg.includes("cancelled")) {
+            console.log("[PAYMENT] Transaction cancelled by user.");
+        } else {
+            console.error("Crypto Payment Error:", err);
+        }
+
+        setError(friendlyMsg);
         setStatus("negotiating");
     }
   };
@@ -262,10 +306,34 @@ export default function PaymentModal({
   const ethCost = ((parseFloat(price) || 0) / 100 * 0.0003).toFixed(6);
   const isWrongNetwork = !!(chainId && !SUPPORTED_CHAIN_IDS.includes(chainId));
 
+  const ErrorDialog = ({ message, onClose }: { message: string, onClose: () => void }) => (
+      <div className="absolute inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-[2px] animate-in fade-in duration-200 rounded-2xl">
+          <div className="bg-zinc-900 border border-red-900/50 p-6 rounded-xl shadow-2xl max-w-sm w-full animate-in zoom-in-95 duration-200">
+              <div className="flex flex-col items-center text-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-red-900/20 flex items-center justify-center text-red-500 mb-1">
+                      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                  </div>
+                  <h3 className="text-lg font-bold text-white">Payment Issue</h3>
+                  <p className="text-zinc-400 text-sm leading-relaxed">{message}</p>
+                  <button 
+                      onClick={onClose}
+                      className="mt-4 w-full py-2.5 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 transition-colors shadow-lg"
+                  >
+                      Okay, I understand
+                  </button>
+              </div>
+          </div>
+      </div>
+  );
+
   return (
     <div className="fixed inset-0 bg-white/40 dark:bg-zinc-950/80 flex items-center justify-center z-50 backdrop-blur-sm">
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 md:p-8 rounded-2xl max-w-lg w-full shadow-2xl shadow-blue-500/10 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 md:p-8 rounded-2xl max-w-lg w-full shadow-2xl shadow-blue-500/10 max-h-[90vh] overflow-y-auto relative">
         
+        {error && <ErrorDialog message={error} onClose={() => setError(null)} />}
+
         <div className="flex justify-between items-start mb-6 text-zinc-900 dark:text-white">
             <h2 className="text-2xl font-bold">Secure Payment</h2>
             <button onClick={onCancel} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white">✕</button>
@@ -328,7 +396,7 @@ export default function PaymentModal({
             <div className="mb-4 min-h-[200px]">
                 {clientSecret && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ? (
                     <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: resolvedTheme === 'dark' ? 'night' : 'stripe', labels: 'floating' } }}>
-                        <CheckoutForm amount={price} clientSecret={clientSecret} onSuccess={handleStripeSuccess} onError={setError} />
+                        <CheckoutForm amount={price} clientSecret={clientSecret} onSuccess={handleStripeSuccess} onError={setError} taskId={taskId} />
                     </Elements>
                 ) : (
                     <div className="flex flex-col items-center justify-center py-10 text-zinc-500">
@@ -362,12 +430,6 @@ export default function PaymentModal({
                         Wallet Connected: {wallet.slice(0,6)}...{wallet.slice(-4)}
                     </div>
                 )}
-            </div>
-        )}
-
-        {error && (
-            <div className="mt-4 p-3 bg-red-900/20 border border-red-900/50 text-red-400 rounded-lg text-xs text-center">
-                {error}
             </div>
         )}
       </div>

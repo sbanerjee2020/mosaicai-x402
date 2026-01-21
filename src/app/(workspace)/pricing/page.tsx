@@ -7,7 +7,7 @@ import PaymentModal from "@/components/PaymentModal";
 import { useWallet } from "@/context/WalletContext";
 
 export default function PricingPage() {
-    const { credits } = useWallet();
+    const { credits, refreshCredits } = useWallet();
     const [selectedBundle, setSelectedBundle] = useState<{ name: string; credits: number; price: string } | null>(null);
 
     const bundles = [

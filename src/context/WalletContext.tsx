@@ -31,7 +31,7 @@ interface WalletContextType {
     detectedWallets: EIP6963ProviderDetail[];
     credits: number;
     balance: string;
-    refreshCredits: () => Promise<void>;
+    refreshCredits: (overrideValue?: number) => Promise<void>;
     refreshBalance: () => Promise<void>;
 }
 
@@ -240,20 +240,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const [credits, setCredits] = useState<number>(0);
     const [balance, setBalance] = useState<string>("0.00");
 
-    useEffect(() => {
-        if (address) {
-            refreshCredits();
-            refreshBalance();
-        } else {
-            setCredits(0);
-            setBalance("0.00");
-        }
-    }, [address]);
 
-    const refreshCredits = async () => {
+
+    const refreshCredits = React.useCallback(async (overrideValue?: number) => {
+        if (typeof overrideValue === 'number') {
+            setCredits(overrideValue);
+            return;
+        }
+
         if (!address) return;
         try {
-            const res = await fetch(`/api/user/credits?walletAddress=${address.toLowerCase()}`);
+            const res = await fetch(`/api/user/credits?walletAddress=${address.toLowerCase()}&t=${Date.now()}`);
             if (res.ok) {
                 const data = await res.json();
                 setCredits(data.credits || 0);
@@ -261,9 +258,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         } catch (e) {
             console.error("Failed to fetch credits:", e);
         }
-    };
+    }, [address]);
 
-    const refreshBalance = async () => {
+    const refreshBalance = React.useCallback(async () => {
         if (!address || !window.ethereum) return;
         try {
             const { ethers, BrowserProvider } = await import('ethers');
@@ -273,7 +270,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         } catch (e) {
             console.error("Failed to fetch balance:", e);
         }
-    };
+    }, [address]);
+
+    useEffect(() => {
+        if (address) {
+            refreshCredits();
+            refreshBalance();
+        } else {
+            setCredits(0);
+            setBalance("0.00");
+        }
+    }, [address, refreshCredits, refreshBalance]);
 
     return (
         <WalletContext.Provider value={{

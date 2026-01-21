@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useWallet } from "@/context/WalletContext";
 
 export default function PaymentSuccessPage() {
     const searchParams = useSearchParams();
     const router = useRouter();
+    const { refreshCredits } = useWallet();
     const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
     const [message, setMessage] = useState("Verifying your payment...");
 
@@ -54,7 +56,8 @@ export default function PaymentSuccessPage() {
                 if (walletAddress && creditsToBuy) {
                     setMessage("Crediting your account...");
                     // 2. Credit the user (Idempotent)
-                    await fetch("/api/user/credits", {
+                    // 2. Credit the user (Idempotent)
+                    const creditRes = await fetch("/api/user/credits", {
                         method: "POST",
                         body: JSON.stringify({
                             walletAddress,
@@ -63,6 +66,12 @@ export default function PaymentSuccessPage() {
                             paymentId: id
                         })
                     });
+                    const creditData = await creditRes.json();
+                    if (creditData.credits) {
+                        await refreshCredits(creditData.credits);
+                    } else {
+                        await refreshCredits();
+                    }
                 }
                 
                 setStatus("success");

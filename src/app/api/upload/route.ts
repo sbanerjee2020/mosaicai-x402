@@ -103,43 +103,79 @@ export async function POST(req: NextRequest) {
         const agentType = (formData.get("agentType") as AgentType) || "property";
         const projectId = formData.get("projectId") as string | null;
 
-        if (allFiles.length === 0) {
-            return NextResponse.json({ error: "No files provided" }, { status: 400 });
-        }
-
-        // 1. Calculate Price
-        const contentLength = parseInt(req.headers.get("content-length") || "0", 10);
-        const price = calculatePrice(contentLength || 1024 * 1024, agentType);
-
-        // 2. Prepare Context
-        const walletAddress = req.headers.get("x-wallet-address") || undefined;
-        const merchantWallet = process.env.NEXT_PUBLIC_CRE_MERCHANT_ADDRESS || process.env.NEXT_PUBLIC_RECEIVER_WALLET;
-
-        // 3. Persist Files to GCS (Always do this to support redirect flow)
+        // --- 1. Initialize Context & Variables ---
         const fileDataArray: FileData[] = [];
         const savedImageUrls: string[] = [];
         const gcsFilePaths: string[] = [];
 
-        const { uploadFileToGCS } = await import("@/lib/storage");
+        const walletAddress = req.headers.get("x-wallet-address") || undefined;
+        const merchantWallet = process.env.NEXT_PUBLIC_CRE_MERCHANT_ADDRESS || process.env.NEXT_PUBLIC_RECEIVER_WALLET;
 
-        for (const file of allFiles) {
-            const buffer = Buffer.from(await file.arrayBuffer());
-            const mimeType = file.type || "application/octet-stream";
+        // Initial Price Calculation (Default)
+        const contentLength = parseInt(req.headers.get("content-length") || "0", 10);
+        let price = calculatePrice(contentLength || 1024 * 1024, agentType);
 
-            fileDataArray.push({ name: file.name, type: mimeType, buffer });
+        // --- 2. Handle File Input (New or Resumed) ---
+        if (allFiles.length === 0) {
+            // Check if we are resuming an existing task with pre-uploaded files
+            const taskId = formData.get("taskId") as string | null;
+            if (taskId) {
+                console.log(`[UPLOAD] Attempting to resume task ${taskId} without new files...`);
+                // Import getRecord dynamically or ensure it's imported
+                const { getRecord } = await import("@/lib/db");
+                const existing = await getRecord(taskId);
 
-            const filename = `${crypto.randomUUID()}-${file.name}`;
-            try {
-                console.log(`[UPLOAD] Processing file ${file.name}...`);
-                const publicUrl = await uploadFileToGCS(buffer, filename, mimeType, walletAddress || undefined);
-                console.log(`[UPLOAD] File saved to: ${publicUrl}`);
-                gcsFilePaths.push(publicUrl);
-                if (mimeType.startsWith("image/")) savedImageUrls.push(publicUrl);
-            } catch (e) { console.error("[UPLOAD] GCS failed, using local fallback path if returned.", e); }
+                if (existing && (existing.data?.originalFiles?.length ?? 0) > 0) {
+                    console.log(`[UPLOAD] Found existing files for ${taskId}:`, existing.data.originalFiles);
+
+                    // restore price if available
+                    if (existing.quotedPrice) price = existing.quotedPrice;
+
+                    // Fetch content from URLs
+                    for (const url of (existing.data.originalFiles || [])) {
+                        try {
+                            const fetchRes = await fetch(url);
+                            if (!fetchRes.ok) throw new Error(`Failed to fetch ${url}`);
+                            const buffer = Buffer.from(await fetchRes.arrayBuffer());
+                            const mimeType = fetchRes.headers.get("content-type") || "application/pdf";
+                            const name = url.split("/").pop() || "resumed_file";
+
+                            fileDataArray.push({ name, type: mimeType, buffer });
+                            gcsFilePaths.push(url); // Keep existing URL
+                            if (mimeType.startsWith("image/")) savedImageUrls.push(url);
+                        } catch (e) {
+                            console.error(`[UPLOAD] Failed to download existing file ${url}`, e);
+                        }
+                    }
+                }
+            }
+
+            if (fileDataArray.length === 0) {
+                return NextResponse.json({ error: "No files provided and no existing files found" }, { status: 400 });
+            }
+        } else {
+            // Standard Upload Flow
+            const { uploadFileToGCS } = await import("@/lib/storage");
+
+            for (const file of allFiles) {
+                const buffer = Buffer.from(await file.arrayBuffer());
+                const mimeType = file.type || "application/octet-stream";
+
+                fileDataArray.push({ name: file.name, type: mimeType, buffer });
+
+                const filename = `${crypto.randomUUID()}-${file.name}`;
+                try {
+                    console.log(`[UPLOAD] Processing file ${file.name}...`);
+                    const publicUrl = await uploadFileToGCS(buffer, filename, mimeType, walletAddress || undefined);
+                    console.log(`[UPLOAD] File saved to: ${publicUrl}`);
+                    gcsFilePaths.push(publicUrl);
+                    if (mimeType.startsWith("image/")) savedImageUrls.push(publicUrl);
+                } catch (e) { console.error("[UPLOAD] GCS failed, using local fallback path if returned.", e); }
+            }
         }
 
-        if (gcsFilePaths.length === 0 && allFiles.length > 0) {
-            throw new Error("Failed to persist any files to storage (GCS and Local both failed)");
+        if (gcsFilePaths.length === 0) {
+            throw new Error("Failed to persist any files to storage");
         }
 
         // 4. Create Task Placeholder (or reuse existing)
@@ -170,6 +206,7 @@ export async function POST(req: NextRequest) {
         // 5. Check Payment
         const authHeader = req.headers.get("Authorization");
         const isPaid = (authHeader?.startsWith("x402 0x") && authHeader.length > 10) ||
+            (authHeader?.startsWith("x402 pi_") && authHeader.length > 10) ||
             (authHeader === "x402 FREE_TRIAL");
 
         if (!isPaid) {

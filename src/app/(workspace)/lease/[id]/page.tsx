@@ -201,53 +201,17 @@ export default function LeaseReportPage() {
                              <SectionTitle>Critical Clauses</SectionTitle>
                              <div className="space-y-4">
                                 {analyzedData.clauses.map((c: any, i: number) => (
-                                    <div key={i} className="bg-zinc-900 border border-zinc-800 p-6 rounded-xl group relative">
-                                        <div className="flex justify-between mb-2">
-                                            {isEditing ? (
-                                                <input 
-                                                    className="bg-zinc-800 border border-zinc-700 px-2 py-1 rounded text-mosaic-green font-bold text-sm w-full outline-none focus:border-mosaic-green"
-                                                    value={c.title}
-                                                    onChange={(e) => {
-                                                        const newClauses = [...analyzedData.clauses];
-                                                        newClauses[i].title = e.target.value;
-                                                        setAnalyzedData({...analyzedData, clauses: newClauses});
-                                                    }}
-                                                />
-                                            ) : (
-                                                <h3 className="text-mosaic-green font-bold">{c.title}</h3>
-                                            )}
-                                            
-                                            <div className="ml-4">
-                                                {isEditing ? (
-                                                    <input 
-                                                        className="bg-zinc-800 border border-zinc-700 px-2 py-1 rounded text-zinc-300 font-mono text-sm outline-none focus:border-zinc-500"
-                                                        value={c.value}
-                                                        onChange={(e) => {
-                                                            const newClauses = [...analyzedData.clauses];
-                                                            newClauses[i].value = e.target.value;
-                                                            setAnalyzedData({...analyzedData, clauses: newClauses});
-                                                        }}
-                                                    />
-                                                ) : (
-                                                    <span className="font-mono text-sm bg-zinc-800 px-2 py-1 rounded text-zinc-300">{c.value}</span>
-                                                )}
-                                            </div>
-                                        </div>
-                                        
-                                        {isEditing ? (
-                                            <textarea 
-                                                className="bg-zinc-800 border border-zinc-700 px-3 py-2 rounded text-zinc-400 text-sm leading-relaxed w-full min-h-[80px] outline-none focus:border-zinc-500"
-                                                value={c.description}
-                                                onChange={(e) => {
-                                                    const newClauses = [...analyzedData.clauses];
-                                                    newClauses[i].description = e.target.value;
-                                                    setAnalyzedData({...analyzedData, clauses: newClauses});
-                                                }}
-                                            />
-                                        ) : (
-                                            <p className="text-zinc-400 text-sm leading-relaxed">{c.description}</p>
-                                        )}
-                                    </div>
+                                    <ClauseItem 
+                                        key={i} 
+                                        data={c} 
+                                        index={i} 
+                                        isEditing={isEditing} 
+                                        onUpdate={(updatedClause: any) => {
+                                            const newClauses = [...analyzedData.clauses];
+                                            newClauses[i] = updatedClause;
+                                            setAnalyzedData({...analyzedData, clauses: newClauses});
+                                        }} 
+                                    />
                                 ))}
                              </div>
                         </div>
@@ -262,6 +226,78 @@ export default function LeaseReportPage() {
         </div>
     );
 }
+
+const ClauseItem = ({ data, index, isEditing, onUpdate }: any) => {
+    const [expanded, setExpanded] = useState(false);
+
+    return (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden hover:border-zinc-600 transition-all duration-300 shadow-sm">
+            <div 
+                className="p-4 flex flex-col md:flex-row md:items-center gap-4 cursor-pointer hover:bg-zinc-800/30 transition-colors"
+                onClick={() => !isEditing && setExpanded(!expanded)}
+            >
+                {/* Title Section */}
+                <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <div className={`mt-1.5 w-2 h-2 rounded-full shadow-[0_0_8px_rgba(34,197,94,0.6)] shrink-0 transition-colors ${expanded ? 'bg-mosaic-green' : 'bg-zinc-600'}`} />
+                    <div className="flex-1 min-w-0">
+                        {isEditing ? (
+                            <input 
+                                className="bg-zinc-800 border border-zinc-700 px-2 py-1 rounded text-white font-bold text-sm w-full outline-none focus:border-mosaic-green"
+                                value={data.title}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => onUpdate({...data, title: e.target.value})}
+                            />
+                        ) : (
+                            <h3 className="font-bold text-base text-white leading-tight">{data.title}</h3>
+                        )}
+                    </div>
+                </div>
+
+                {/* Value Section (Always Visible) */}
+                <div className="md:w-1/2 flex items-center justify-end">
+                    <div className="bg-emerald-950/30 rounded-lg border border-emerald-500/20 px-3 py-2 w-full max-w-sm flex items-start justify-between gap-3 group-hover:border-emerald-500/40 transition-colors h-full">
+                        <span className="text-[10px] uppercase font-bold text-emerald-600 tracking-wider shrink-0 mt-0.5">KEY TERM</span>
+                        {isEditing ? (
+                            <input 
+                                className="bg-zinc-800 border border-zinc-700 px-2 py-1 rounded text-white font-mono text-xs w-full text-right outline-none focus:border-emerald-500"
+                                value={data.value}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => onUpdate({...data, value: e.target.value})}
+                            />
+                        ) : (
+                            <span className="font-mono text-sm font-bold text-emerald-300 text-right break-words">{data.value}</span>
+                        )}
+                    </div>
+                </div>
+
+                {/* Expand Chevron */}
+                <div className={`p-1 rounded-full text-zinc-500 transition-transform duration-300 ${expanded ? 'rotate-180 bg-zinc-800' : ''}`}>
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                </div>
+            </div>
+
+            {/* Expandable Details */}
+            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${expanded || isEditing ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
+                <div className="p-4 pt-0 border-t border-zinc-800/50 bg-zinc-900/50">
+                     <div className="pt-4">
+                        <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-widest block mb-2">FULL CONTEXT</span>
+                        {isEditing ? (
+                            <textarea 
+                                className="bg-zinc-800 border border-zinc-700 px-3 py-2 rounded text-zinc-400 text-sm leading-relaxed w-full min-h-[80px] outline-none focus:border-zinc-500"
+                                value={data.description}
+                                onChange={(e) => onUpdate({...data, description: e.target.value})}
+                            />
+                        ) : (
+                            <p className="text-zinc-400 text-sm leading-relaxed">{data.description}</p>
+                        )}
+                     </div>
+                </div>
+            </div>
+        </div>
+    );
+};
 
 const TabButton = ({ active, children, onClick }: any) => (
     <button 

@@ -6,7 +6,7 @@ import { useWallet } from "@/context/WalletContext";
 import Header from "@/components/Header";
 import Link from "next/link";
 import PaymentModal from "@/components/PaymentModal";
-import { UploadCloud, FileText, Zap, ArrowLeft, Mic } from "lucide-react";
+import { UploadCloud, FileText, Zap, ArrowLeft, Mic, X } from "lucide-react";
 
 import { useEffect } from "react";
 
@@ -16,6 +16,7 @@ function ProgressOverlay({
     type, 
     resultUrl, 
     taskId,
+    cost = 0,
     onStartNew,
     onClose
 }: { 
@@ -23,11 +24,12 @@ function ProgressOverlay({
     type: 'marketing' | 'lease' | 'podcast', 
     resultUrl?: string,
     taskId?: string,
+    cost?: number,
     onStartNew: () => void,
     onClose: () => void
 }) {
     const router = useRouter();
-    const { address } = useWallet();
+    const { address, credits } = useWallet();
     const [status, setStatus] = useState<'processing' | 'complete' | 'failed'>('processing');
     const [step, setStep] = useState(initialStep);
     const [finalUrl, setFinalUrl] = useState(resultUrl);
@@ -98,7 +100,12 @@ function ProgressOverlay({
                     {isComplete ? "Ready!" : (isFailed ? "Task Failed" : `${agentName} Working...`)}
                 </h2>
                 <p className="text-zinc-500 mb-12">
-                    {isComplete ? "Your assets have been generated successfully." : (isFailed ? "Something went wrong." : "You can wait here or start another task.")}
+                    {isComplete ? (
+                        <span>
+                            Your assets have been generated successfully. 
+                            {cost > 0 && <span className="block mt-2 text-green-400 font-medium">New Balance: {credits} Credits</span>}
+                        </span>
+                    ) : (isFailed ? "Something went wrong." : "You can wait here or start another task.")}
                 </p>
 
                 {!isFailed && <div className="space-y-6 relative mb-12 text-left bg-zinc-900/50 p-6 rounded-2xl border border-zinc-800">
@@ -154,6 +161,74 @@ function ProgressOverlay({
     );
 }
 
+
+function CreditConfirmationModal({ 
+    cost, 
+    currentBalance, 
+    onConfirm, 
+    onCancel 
+}: { 
+    cost: number, 
+    currentBalance: number, 
+    onConfirm: () => void, 
+    onCancel: () => void 
+}) {
+    return (
+        <div className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex items-center justify-center animate-in fade-in duration-200">
+            <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-md p-6 shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
+                <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-xl font-bold flex items-center gap-2">
+                        <Zap className="w-5 h-5 text-yellow-500" />
+                        Confirm Credit Usage
+                    </h3>
+                    <button onClick={onCancel} className="p-1 hover:bg-zinc-800 rounded-lg transition-colors">
+                        <X className="w-5 h-5 text-zinc-500" />
+                    </button>
+                </div>
+
+                <div className="space-y-4 mb-8">
+                    <div className="bg-zinc-950/50 rounded-xl p-4 border border-zinc-800 space-y-3">
+                        <div className="flex justify-between items-center text-sm">
+                            <span className="text-zinc-400">Task Cost</span>
+                            <span className="font-bold text-white">{cost} Credits</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                            <span className="text-zinc-400">Current Balance</span>
+                            <span className="font-bold text-white">{currentBalance} Credits</span>
+                        </div>
+                        <div className="h-px bg-zinc-800 my-2" />
+                        <div className="flex justify-between items-center">
+                            <span className="text-zinc-400 text-sm">Balance After</span>
+                            <span className={`font-bold ${currentBalance - cost >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                                {currentBalance - cost} Credits
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <p className="text-xs text-zinc-500 text-center">
+                        Credits will be deducted immediately upon confirmation.
+                    </p>
+                </div>
+
+                <div className="flex gap-3">
+                    <button 
+                        onClick={onCancel}
+                        className="flex-1 px-4 py-3 rounded-xl font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                    >
+                        Cancel
+                    </button>
+                    <button 
+                        onClick={onConfirm}
+                        className="flex-1 px-4 py-3 rounded-xl font-bold text-black bg-white hover:bg-zinc-200 transition-colors shadow-lg shadow-white/10"
+                    >
+                        Confirm & Start
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function CreateTaskPage() {
     const { address, credits, refreshCredits } = useWallet();
     const router = useRouter();
@@ -176,27 +251,44 @@ export default function CreateTaskPage() {
     const [showPayment, setShowPayment] = useState(false);
     const [paymentPrice, setPaymentPrice] = useState("0.00");
     const [isDragging, setIsDragging] = useState(false);
+    
+    // Credit Confirmation State
+    const [confirmCredit, setConfirmCredit] = useState<{ show: boolean, cost: number }>({ show: false, cost: 0 });
+    const [taskCost, setTaskCost] = useState(0); // To pass to ProgressOverlay
 
     // UX: Handle Resume from Redirect
     useEffect(() => {
         const resumeTaskId = searchParams.get("resumeTaskId");
+        const paymentIntent = searchParams.get("payment_intent");
+        const redirectStatus = searchParams.get("redirect_status");
+
         if (resumeTaskId) {
-            setUploadStatus("processing");
-            setProgressTaskId(resumeTaskId);
-            
-            if (address) {
-                console.log(`[RESUME_UX] Wallet ready. Restoring visualization for ${resumeTaskId}`);
-                // Determine type by fetching task quickly
-                fetch(`/api/tasks?id=${resumeTaskId}`)
-                    .then(res => res.json())
-                    .then(task => {
-                        if (task?.agentType) {
-                            const type = task.agentType === 'property' ? 'marketing' : task.agentType;
-                            setProgressType(type);
-                        }
-                    });
+            setCurrentTaskId(resumeTaskId); // Restore ID for handleUpload
+
+            if (redirectStatus === 'succeeded' && paymentIntent) {
+                // Returned from Stripe Payment
+                console.log(`[RESUME_UX] Payment confirmed for ${resumeTaskId}. Resuming...`);
+                setUploadStatus("processing");
+                // Allow state to update then trigger upload
+                setTimeout(() => handleUpload(paymentIntent), 500);
             } else {
-                setLoadingMessage("Connecting wallet to resume task...");
+                // Just viewing progress
+                setUploadStatus("processing");
+                setProgressTaskId(resumeTaskId);
+                
+                if (address) {
+                    console.log(`[RESUME_UX] Wallet ready. Restoring visualization for ${resumeTaskId}`);
+                    fetch(`/api/tasks?id=${resumeTaskId}`)
+                        .then(res => res.json())
+                        .then(task => {
+                            if (task?.agentType) {
+                                const type = task.agentType === 'property' ? 'marketing' : task.agentType;
+                                setProgressType(type);
+                            }
+                        });
+                } else {
+                    setLoadingMessage("Connecting wallet to resume task...");
+                }
             }
         }
     }, [searchParams, address]);
@@ -236,9 +328,11 @@ export default function CreateTaskPage() {
     };
 
     const handleUpload = async (paymentToken?: string) => {
-        if (files.length === 0) return;
+        // Allow Resume (files empty but taskId exists)
+        if (files.length === 0 && !currentTaskId) return;
+        
         setUploadStatus("uploading");
-        setLoadingMessage("Starting Agent...");
+        setLoadingMessage(paymentToken ? "Payment Verified. Starting Agent..." : "Starting Agent...");
 
         try {
              // ... (Payment and FormData logic same as before)
@@ -258,34 +352,28 @@ export default function CreateTaskPage() {
                  body: formData
              });
              
-                 if (res.status === 402) {
-                     const data = await res.json();
-                     const authHeader = res.headers.get("WWW-Authenticate");
-                     const priceMatch = authHeader?.match(/price="([^"]+)"/);
-                     const price = priceMatch ? priceMatch[1] : "0";
-                     const creditCost = parseInt(price) || 10;
+                    if (res.status === 402) {
+                        const data = await res.json();
+                        const authHeader = res.headers.get("WWW-Authenticate");
+                        const priceMatch = authHeader?.match(/price="([^"]+)"/);
+                        const price = priceMatch ? priceMatch[1] : "0";
+                        const creditCost = parseInt(price) || 10;
  
-                     if (address && credits >= creditCost) {
-                         setLoadingMessage(`Using ${creditCost} Credits...`);
-                         await fetch("/api/user/credits", {
-                             method: "POST",
-                             body: JSON.stringify({ 
-                                 walletAddress: address, 
-                                 amount: -creditCost,
-                                 plan: 'usage'
-                             })
-                         });
-                         await refreshCredits();
-                         return handleUpload("FREE_TRIAL");
-                     }
+                        if (address && credits >= creditCost) {
+                            // Require User Confirmation
+                            setConfirmCredit({ show: true, cost: creditCost });
+                            setTaskCost(creditCost);
+                            setUploadStatus("idle");
+                            return;
+                        }
  
-                     setUploadStatus("idle"); 
-                     const displayPrice = ((creditCost / 10) - 0.01).toFixed(2);
-                     setPaymentPrice(displayPrice);
-                     setCurrentTaskId(data.taskId || ""); // Store taskId for PaymentModal
-                     setShowPayment(true);
-                     return;
-                 }
+                        setUploadStatus("idle"); 
+                        const displayPrice = ((creditCost / 10) - 0.01).toFixed(2);
+                        setPaymentPrice(displayPrice);
+                        setCurrentTaskId(data.taskId || ""); // Store taskId for PaymentModal
+                        setShowPayment(true);
+                        return;
+                    }
 
              if (res.ok) {
                  const data = await res.json();
@@ -305,6 +393,32 @@ export default function CreateTaskPage() {
         }
     };
 
+    const handleConfirmSpend = async () => {
+        if (!address || !confirmCredit.show) return;
+        
+        const cost = confirmCredit.cost;
+        setConfirmCredit({ show: false, cost: 0 }); // Close modal
+        setUploadStatus("uploading");
+        setLoadingMessage(`Using ${cost} Credits...`);
+
+        try {
+            await fetch("/api/user/credits", {
+                method: "POST",
+                body: JSON.stringify({ 
+                    walletAddress: address, 
+                    amount: -cost,
+                    plan: 'usage'
+                })
+            });
+            await refreshCredits();
+            await handleUpload("FREE_TRIAL");
+        } catch (e) {
+            console.error("Credit deduction failed", e);
+            setUploadStatus("error");
+            setLoadingMessage("Payment Failed");
+        }
+    };
+
     const handlePaymentSuccess = async (token: string) => {
         setShowPayment(false);
         // Simple and robust: Re-upload the files along with the payment token.
@@ -321,6 +435,7 @@ export default function CreateTaskPage() {
                     initialStep={uploadStatus === 'uploading' ? 0 : 1} 
                     type={progressType} 
                     taskId={progressTaskId || ""}
+                    cost={taskCost}
                     onStartNew={handleStartNew}
                     onClose={() => setUploadStatus("idle")}
                 />
@@ -405,27 +520,77 @@ export default function CreateTaskPage() {
                     </label>
 
                     {files.length > 0 && (
-                        <div className="mt-6 flex items-center justify-between bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-xl border border-zinc-100 dark:border-zinc-800">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-zinc-200 dark:bg-zinc-800 rounded-lg flex items-center justify-center">
-                                    <span className="font-bold text-zinc-500">{files.length}</span>
-                                </div>
-                                <div>
-                                    <p className="font-medium text-sm">Selected Files</p>
-                                    <p className="text-xs text-zinc-500">{files.map(f => f.name).join(", ").slice(0, 30)}...</p>
+                        <div className="mt-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                            {/* Selected File Card(s) */}
+                            <div className="bg-zinc-800 border border-zinc-700 p-5 rounded-2xl shadow-xl mb-4 relative overflow-hidden group">
+                                <div className={`absolute inset-0 opacity-10 ${
+                                    activeTab === 'marketing' ? 'bg-blue-500' : activeTab === 'podcast' ? 'bg-purple-500' : 'bg-green-500'
+                                }`} />
+                                
+                                <div className="relative z-10 flex flex-col gap-4">
+                                    <div className="flex items-center justify-between border-b border-zinc-700/50 pb-2 mb-2">
+                                        <span className="text-xs font-bold uppercase tracking-widest text-zinc-500">{files.length} File{files.length > 1 ? 's' : ''} Selected</span>
+                                        <button 
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setFiles([]);
+                                            }}
+                                            className="text-xs text-red-400 hover:text-red-300 font-medium transition-colors"
+                                        >
+                                            Remove All
+                                        </button>
+                                    </div>
+
+                                    {files.map((file, index) => (
+                                        <div key={index} className="flex items-center gap-4 animate-in fade-in slide-in-from-bottom-2" style={{ animationDelay: `${index * 50}ms` }}>
+                                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border ${
+                                                activeTab === 'marketing' 
+                                                    ? 'bg-blue-500/20 border-blue-500/30 text-blue-400' 
+                                                    : activeTab === 'podcast'
+                                                        ? 'bg-purple-500/20 border-purple-500/30 text-purple-400'
+                                                        : 'bg-green-500/20 border-green-500/30 text-green-400'
+                                            }`}>
+                                                <FileText className="w-6 h-6" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-medium text-white text-sm truncate mb-0.5" title={file.name}>{file.name}</p>
+                                                <p className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+                                                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                                                    <span className="w-1 h-1 rounded-full bg-zinc-600" />
+                                                    <span className={
+                                                        activeTab === 'marketing' ? 'text-blue-400' : activeTab === 'podcast' ? 'text-purple-400' : 'text-green-400'
+                                                    }>Ready</span>
+                                                </p>
+                                            </div>
+                                            
+                                            <button 
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setFiles(files.filter((_, i) => i !== index));
+                                                }}
+                                                className="p-2 hover:bg-zinc-700 rounded-full text-zinc-500 hover:text-white transition-colors"
+                                                title="Remove file"
+                                            >
+                                                <X className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
+
+                            {/* Prominent Action Button */}
                             <button 
                                 onClick={() => handleUpload()}
-                                className={`px-6 py-3 rounded-xl font-bold text-white shadow-lg transition-transform hover:scale-105 active:scale-95 ${
+                                className={`w-full py-3.5 rounded-xl font-bold text-base text-white shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-3 ${
                                     activeTab === 'marketing' 
-                                        ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20' 
+                                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-blue-900/20' 
                                         : activeTab === 'podcast'
-                                            ? 'bg-purple-600 hover:bg-purple-700 shadow-purple-500/20'
-                                            : 'bg-green-600 hover:bg-green-700 shadow-green-500/20'
+                                            ? 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 shadow-purple-900/20'
+                                            : 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 shadow-green-900/20'
                                 }`}
                             >
-                                {activeTab === 'marketing' ? "Generate OM" : (activeTab === 'podcast' ? "Generate Podcast" : "Extract Lease")} →
+                                <Zap className="w-5 h-5 fill-current" />
+                                {activeTab === 'marketing' ? "Generate Offering Memorandum" : (activeTab === 'podcast' ? "Generate Podcast Episode" : "Extract Lease Data")}
                             </button>
                         </div>
                     )}
@@ -439,6 +604,15 @@ export default function CreateTaskPage() {
                     onSuccess={handlePaymentSuccess}
                     onCancel={() => setShowPayment(false)}
                     taskId={currentTaskId}
+                />
+            )}
+            
+            { confirmCredit.show && (
+                <CreditConfirmationModal 
+                    cost={confirmCredit.cost}
+                    currentBalance={credits}
+                    onConfirm={handleConfirmSpend}
+                    onCancel={() => setConfirmCredit({ show: false, cost: 0 })}
                 />
             )}
         </div>

@@ -13,6 +13,7 @@ export interface PropertyData {
     features: string[];
     investmentHighlights: string[]; // New Schema
     propertyFacts: Record<string, string>; // New Schema (Key-Value)
+    originalFiles?: string[]; // Files uploaded for this task
 }
 
 export interface LeaseClause {
@@ -65,7 +66,9 @@ export interface LeaseData {
     // Advanced Analytics Data
     financials?: LeaseFinancials;
     metrics?: LeaseMetrics;
+
     cashFlows?: CashFlowItem[];
+    originalFiles?: string[];
 }
 
 export interface PodcastScriptSegment {
@@ -77,7 +80,9 @@ export interface PodcastData {
     title: string;
     summary: string;
     script: PodcastScriptSegment[];
+
     audioUrl?: string;
+    originalFiles?: string[];
 }
 
 export type AgentType = 'property' | 'lease' | 'podcast';

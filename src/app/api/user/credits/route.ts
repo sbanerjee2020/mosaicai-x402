@@ -17,6 +17,10 @@ export async function GET(req: NextRequest) {
             plan: user.plan,
             transactions: user.transactions || [],
             processedPayments: user.processedPayments || []
+        }, {
+            headers: {
+                'Cache-Control': 'no-store, max-age=0'
+            }
         });
 
     } catch (error: any) {

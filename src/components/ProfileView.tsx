@@ -37,49 +37,72 @@ export default function ProfileView() {
                 const tasksData = await tasksRes.json();
                 const userData = await userRes.json();
                 
-                const tasks: DARRecord[] = Array.isArray(tasksData) ? tasksData : (tasksData.records || []);
+                const tasksRaw: DARRecord[] = Array.isArray(tasksData) ? tasksData : (tasksData.records || []);
                 const userTxns: any[] = userData.transactions || [];
                 const processedPayments: string[] = userData.processedPayments || [];
 
+                // Filter out pending (unpaid) tasks
+                const tasks = tasksRaw.filter(t => t.status !== 'pending_payment');
+
                 const newTxns: Transaction[] = [];
 
-                // 1. Convert Tasks with Payments into "Spends" (Legacy)
+                // 1. Prepare System Transactions (Recharges & New Spends)
+                const systemTxns: (Transaction & { matched?: boolean })[] = userTxns.map((tx, i) => ({
+                    id: `tx-${i}-${Date.now()}`,
+                    type: tx.type,
+                    amount: tx.amount.toString(),
+                    description: tx.description || (tx.type === 'recharge' ? "Credit Purchase" : "Service Usage"),
+                    date: tx.date,
+                    hash: tx.metadata?.paymentId,
+                    metadata: tx.metadata // Keep metadata for linking
+                }));
+
+                // 2. Process Tasks: Match with System Spends or Add as Legacy
                 tasks.forEach(task => {
-                    if (task.payment) {
+                    const taskDate = new Date(task.payment?.timestamp || task.createdAt);
+                    
+                    // Look for a matching "Service Usage" transaction within 10 minutes
+                    const matchingTxn = systemTxns.find(tx => 
+                        !tx.matched && 
+                        tx.type === 'spend' && 
+                        (tx.description === 'Service Usage' || tx.description === 'System Usage') &&
+                        Math.abs(new Date(tx.date).getTime() - taskDate.getTime()) < 600000 // 10 minutes window
+                    );
+
+                    if (matchingTxn) {
+                        // MERGE: Use System cost + Task description
+                        matchingTxn.description = `Analysis: ${task.agentType}`;
+                        matchingTxn.matched = true;
+                    } else if (task.payment) {
+                        // LEGACY: No matching system txn, add as standalone
                         newTxns.push({
                             id: task.id,
                             type: 'spend',
                             amount: task.payment.amount || "0",
                             description: `Analysis: ${task.agentType}`,
-                            date: task.payment.timestamp || task.createdAt,
+                            date: taskDate.toISOString(),
                             hash: task.payment.txHash
                         });
                     }
                 });
 
-                // 2. Add System Transactions (Recharges & New Spends)
-                const loggedPaymentIds = new Set(userTxns.map(t => t.metadata?.paymentId).filter(Boolean));
-
-                userTxns.forEach((tx, i) => {
-                    newTxns.push({
-                        id: `tx-${i}-${Date.now()}`,
-                        type: tx.type,
-                        amount: tx.amount.toString(),
-                        description: tx.description || (tx.type === 'recharge' ? "Credit Purchase" : "System Usage"),
-                        date: tx.date,
-                        hash: tx.metadata?.paymentId
-                    });
+                // 3. Add all System Transactions (including the ones we just updated/merged)
+                systemTxns.forEach(tx => {
+                    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                    const { matched: _matched, ...cleanTx } = tx; // remove internal 'matched' flag
+                    newTxns.push(cleanTx);
                 });
 
-                // 3. Infer Legacy Recharges from processedPayments (if not in transactions)
+                // 4. Infer Legacy Recharges from processedPayments
+                const loggedPaymentIds = new Set(userTxns.map(t => t.metadata?.paymentId).filter(Boolean));
                 processedPayments.forEach((pid, i) => {
                     if (!loggedPaymentIds.has(pid)) {
                         newTxns.push({
                             id: `legacy-${i}`,
                             type: 'recharge',
-                            amount: "?", // Unknown amount for legacy
+                            amount: "?", 
                             description: "Legacy Credit Purchase",
-                            date: new Date(0).toISOString(), // Old date to sort to bottom
+                            date: new Date(0).toISOString(),
                             hash: pid
                         });
                     }
@@ -94,7 +117,7 @@ export default function ProfileView() {
         };
 
         fetchData();
-    }, [address]);
+    }, [address, credits]);
 
     const filteredTxns = filter === 'all' ? transactions : transactions.filter(t => t.type === filter);
 
@@ -136,7 +159,7 @@ export default function ProfileView() {
                             <button onClick={() => window.location.href = '/pricing'} className="flex items-center gap-2 text-xs font-bold bg-zinc-900 dark:bg-white text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 px-4 py-2 rounded-lg transition-colors shadow-lg shadow-zinc-200 dark:shadow-white/10">
                                 <Plus className="w-3 h-3" /> Add Credits
                             </button>
-                            <button onClick={refreshCredits} className="flex items-center gap-2 text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white px-4 py-2 rounded-lg transition-colors border border-zinc-200 dark:border-zinc-700">
+                            <button onClick={() => refreshCredits()} className="flex items-center gap-2 text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white px-4 py-2 rounded-lg transition-colors border border-zinc-200 dark:border-zinc-700">
                                 <Clock className="w-3 h-3" /> Refresh Balance
                             </button>
                         </div>
