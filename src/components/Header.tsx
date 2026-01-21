@@ -12,7 +12,12 @@ export default function Header({ showLogo = true, className = "" }: { showNav?: 
     const { resolvedTheme } = useTheme();
     const { isConnected, isConnecting, address, connect, disconnect, credits, balance } = useWallet();
     const [showDropdown, setShowDropdown] = useState(false);
+    const [mounted, setMounted] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -31,11 +36,12 @@ export default function Header({ showLogo = true, className = "" }: { showNav?: 
                 <div className="flex items-center gap-[10px] select-none">
                     <Link href="/" className="relative w-32 h-10 transition-opacity hover:opacity-90">
                         <Image 
-                            src={resolvedTheme === 'dark' ? "/logo-dark.png" : "/logo-light.png"} 
+                            src={(mounted && resolvedTheme === 'light') ? "/logo-light.png" : "/logo-dark.png"} 
                             alt="Mosaic AI" 
                             fill 
                             className="object-contain" 
                             priority 
+                            suppressHydrationWarning
                             onError={(e) => {
                                 // Fallback if logo-light doesn't exist
                                 const target = e.target as HTMLImageElement;
