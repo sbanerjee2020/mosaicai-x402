@@ -226,6 +226,7 @@ export default function PricingPage() {
                             setSelectedBundle(null);
                         }}
                         onCancel={() => setSelectedBundle(null)}
+                        mode="recharge"
                     />
                 )}
             </AnimatePresence>

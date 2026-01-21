@@ -91,11 +91,6 @@ export default function Sidebar() {
                     <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Theme</span>
                     <ThemeToggle />
                 </div>
-
-                <button className="flex items-center gap-3 px-4 py-3 w-full rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors">
-                    <LogOut className="w-5 h-5" />
-                    <span className="font-medium text-sm">Disconnect</span>
-                </button>
             </div>
         </aside>
     );

@@ -110,7 +110,7 @@ export default function Dashboard() {
                                 <div className="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center mb-6 text-blue-600 dark:text-blue-500 group-hover:scale-110 transition-transform duration-500 relative z-10 border border-blue-500/20">
                                     <Zap className="w-6 h-6" />
                                 </div>
-                                <h3 className="text-xl font-bold mb-2 text-zinc-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors relative z-10">OM Creator</h3>
+                                <h3 className="text-xl font-bold mb-2 text-zinc-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors relative z-10">Offering Memorandum Creator</h3>
                                 <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mb-6 relative z-10">
                                     Transform property photos and details into high-conversion, professional offering memorandums.
                                 </p>

@@ -99,6 +99,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const checkConnection = async (providerInstance: Eip1193Provider) => {
+        // Respect user's decision to disconnect
+        if (typeof window !== 'undefined' && localStorage.getItem("isDisconnected") === "true") {
+            return;
+        }
+
         try {
             const provider = new BrowserProvider(providerInstance);
             const accounts = await provider.listAccounts();
@@ -114,6 +119,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     const connect = async (walletUuid?: string) => {
         if (isConnecting) return; // Prevent re-entrant calls
+        
+        // Reset disconnect flag since user is manually connecting
+        if (typeof window !== 'undefined') {
+            localStorage.removeItem("isDisconnected");
+        }
+
         setIsConnecting(true);
         try {
             let providerInstance: Eip1193Provider | null = null;
@@ -197,6 +208,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const disconnect = () => {
         setAddress(null);
         setChainId(null);
+        // Set flag to prevent auto-reconnect
+        localStorage.setItem("isDisconnected", "true");
     };
 
     const switchNetwork = async (targetChainId: string) => {
@@ -280,7 +293,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             setCredits(0);
             setBalance("0.00");
         }
-    }, [address, refreshCredits, refreshBalance]);
+    }, [address, chainId, refreshCredits, refreshBalance]);
 
     return (
         <WalletContext.Provider value={{

@@ -33,17 +33,6 @@ gcloud builds submit \
 # 2. Deploy to Cloud Run
 echo "🚀 Deploying to Cloud Run with VPC networking..."
 
-# Update DB name in MONGO_URI from 'tests' (or whatever) to 'mai-x402-agents'
-# This replaces the string between the last / and the first ? (or end of string)
-if [[ $MONGO_URI == *"?"* ]]; then
-  # Has query params
-  MONGO_URI_BASE=${MONGO_URI%%\?*}
-  MONGO_URI_QUERY=${MONGO_URI#*\?}
-  MONGO_URI_CLEAN=${MONGO_URI_BASE%/*}
-else
-  # No query params
-  MONGO_URI_CLEAN=${MONGO_URI%/*}
-fi
 
 gcloud run deploy $SERVICE_NAME \
   --image gcr.io/$PROJECT_ID/$SERVICE_NAME \
@@ -53,7 +42,7 @@ gcloud run deploy $SERVICE_NAME \
   --network=network-mai-staging \
   --subnet=subnet-staging-external \
   --service-account="mosaic-ai-x402-agents-sa@$PROJECT_ID.iam.gserviceaccount.com" \
-  --set-env-vars="NODE_ENV=production,GEMINI_API_KEY=$GEMINI_KEY,MONGODB_URI=$MONGO_URI_CLEAN,STRIPE_SECRET_KEY=$STRIPE_SECRET,NEXT_PUBLIC_CRE_TOKEN_ADDRESS=$CRE_TOKEN,NEXT_PUBLIC_CRE_MERCHANT_ADDRESS=$MERCHANT_ADDR,NEXT_PUBLIC_RECEIVER_WALLET=$RECEIVER_WALLET,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$STRIPE_PUB_KEY,GCS_BUCKET_NAME=mosaicai-x402-agents-assets"
+  --set-env-vars="NODE_ENV=production,GEMINI_API_KEY=$GEMINI_KEY,MONGODB_URI=$MONGO_URI,STRIPE_SECRET_KEY=$STRIPE_SECRET,NEXT_PUBLIC_CRE_TOKEN_ADDRESS=$CRE_TOKEN,NEXT_PUBLIC_CRE_MERCHANT_ADDRESS=$MERCHANT_ADDR,NEXT_PUBLIC_RECEIVER_WALLET=$RECEIVER_WALLET,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$STRIPE_PUB_KEY,GCS_BUCKET_NAME=mosaicai-x402-agents-assets"
 
 echo "✅ Deployment complete!"
 gcloud run services describe $SERVICE_NAME --region $REGION --format='value(status.url)'

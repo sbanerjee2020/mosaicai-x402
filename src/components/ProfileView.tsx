@@ -61,12 +61,16 @@ export default function ProfileView() {
                 tasks.forEach(task => {
                     const taskDate = new Date(task.payment?.timestamp || task.createdAt);
                     
-                    // Look for a matching "Service Usage" transaction within 10 minutes
+                    // Look for a matching "Service Usage" transaction
                     const matchingTxn = systemTxns.find(tx => 
-                        !tx.matched && 
-                        tx.type === 'spend' && 
-                        (tx.description === 'Service Usage' || tx.description === 'System Usage') &&
-                        Math.abs(new Date(tx.date).getTime() - taskDate.getTime()) < 600000 // 10 minutes window
+                        !tx.matched && (
+                            // Method A: Direct Link (TaskId sent as PaymentId)
+                            tx.hash === task.id ||
+                            // Method B: Heuristic (Time & Description match)
+                            (tx.type === 'spend' && 
+                            (tx.description === 'Service Usage' || tx.description === 'System Usage') &&
+                            Math.abs(new Date(tx.date).getTime() - taskDate.getTime()) < 600000)
+                        )
                     );
 
                     if (matchingTxn) {

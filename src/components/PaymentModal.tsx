@@ -116,7 +116,8 @@ export default function PaymentModal({
   price,
   creditsToBuy = 0,
   taskId,
-}: PaymentModalProps) {
+  mode = 'task' // 'task' | 'recharge'
+}: PaymentModalProps & { mode?: 'task' | 'recharge' }) {
   const { address: wallet, chainId, refreshCredits, refreshBalance, credits } = useWallet();
   const { resolvedTheme } = useTheme();
   const [status, setStatus] = useState<"negotiating" | "paying" | "verified" | "delivering">("negotiating");
@@ -147,7 +148,7 @@ export default function PaymentModal({
                     walletAddress: wallet,
                     creditsToBuy: creditsToBuy.toString(),
                     taskId: taskId || "",
-                    paymentMode: taskId ? "task" : "recharge"
+                    paymentMode: mode // 'task' or 'recharge'
                 }
             }),
         })
@@ -158,7 +159,7 @@ export default function PaymentModal({
         })
         .catch(err => console.error("Stripe API Error", err));
     }
-  }, [paymentMethod, price, clientSecret]);
+  }, [paymentMethod, price, clientSecret, mode]);
 
   const fetchData = async (provider: BrowserProvider, address: string) => {
       try {
@@ -266,13 +267,13 @@ export default function PaymentModal({
         // Top-up Credits if requested
         if (wallet && creditsToBuy > 0) {
              console.log(`[PAYMENT] Crypto Success. Crediting ${creditsToBuy}...`);
-             console.log(`[PAYMENT] Crypto Success. Crediting ${creditsToBuy}...`);
              const res = await fetch("/api/user/credits", {
                  method: "POST",
                  body: JSON.stringify({ 
                      walletAddress: wallet, 
                      amount: creditsToBuy,
-                     plan: 'recharge' 
+                     plan: 'recharge',
+                     paymentId: tx.hash
                  })
              });
              const data = await res.json();
@@ -335,11 +336,34 @@ export default function PaymentModal({
         {error && <ErrorDialog message={error} onClose={() => setError(null)} />}
 
         <div className="flex justify-between items-start mb-6 text-zinc-900 dark:text-white">
-            <h2 className="text-2xl font-bold">Secure Payment</h2>
+            <div>
+                <h2 className="text-2xl font-bold">{mode === 'recharge' ? 'Top Up Wallet' : 'Secure Payment'}</h2>
+                {mode === 'recharge' && (
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                        Load credits using Crypto or Card.
+                    </p>
+                )}
+            </div>
             <button onClick={onCancel} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white">✕</button>
         </div>
 
-        <WorkflowVisualizer status={visualStatus} />
+        {mode === 'task' && <WorkflowVisualizer status={visualStatus} />}
+
+        {mode === 'recharge' && (
+             <div className="mb-8 p-6 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-100 dark:border-zinc-800 text-center animate-in zoom-in-95">
+                 <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/20 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-600 dark:text-blue-400">
+                     <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                     </svg>
+                 </div>
+                 <h3 className="text-lg font-bold text-zinc-900 dark:text-white mb-1">
+                     Adding {creditsToBuy} Credits
+                 </h3>
+                 <p className="text-sm text-zinc-500">
+                     Balance after recharge: <span className="font-bold text-zinc-900 dark:text-zinc-300">{credits + creditsToBuy} Credits</span>
+                 </p>
+             </div>
+        )}
 
         {/* Wallet & Amount Summary */}
         <div className="grid grid-cols-2 gap-2 mb-6">
@@ -358,7 +382,7 @@ export default function PaymentModal({
             </div>
             
             <div className="col-span-2 bg-gradient-to-br from-zinc-100 to-zinc-200 dark:from-zinc-800 dark:to-zinc-900 p-4 rounded-xl border border-zinc-200 dark:border-zinc-700 flex justify-between items-center shadow-lg">
-                <span className="text-zinc-600 dark:text-zinc-400 text-xs font-bold">Total Resource Cost</span>
+                <span className="text-zinc-600 dark:text-zinc-400 text-xs font-bold">Total Cost</span>
                 <div className="text-right">
                     {paymentMethod === "ETH" ? (
                         <>

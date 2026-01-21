@@ -12,12 +12,12 @@ const visualizations = [
   },
   {
     title: "Audio Intelligence",
-    description: "Convert property details into engaging, multi-speaker podcasts with native Gemini audio generation.",
+    description: "Convert property details into engaging, multi-speaker podcasts.",
     color: "#A78BFA",
     icon: Mic
   },
   {
-    title: "OM Creator",
+    title: "Offering Memorandum Creator",
     description: "Instantly transform property brochures into premium, interactive offering memorandums with AI-driven insights.",
     color: "#60A5FA",
     icon: Building2

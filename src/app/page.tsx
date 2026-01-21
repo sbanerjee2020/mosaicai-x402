@@ -56,9 +56,6 @@ export default function Home() {
                             >
                                 Enter the Workspace
                             </button>
-                            <p className="font-geist mono text-[15px] text-white/60 mt-3 text-center">
-                                Start with a task. Explore without commitment.
-                            </p>
                         </motion.div>
                     </div>
 

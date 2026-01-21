@@ -358,7 +358,9 @@ export default function CreateTaskPage() {
                         const priceMatch = authHeader?.match(/price="([^"]+)"/);
                         const price = priceMatch ? priceMatch[1] : "0";
                         const creditCost = parseInt(price) || 10;
- 
+                        
+                        setCurrentTaskId(data.taskId || ""); // Set ID immediately for both flows
+
                         if (address && credits >= creditCost) {
                             // Require User Confirmation
                             setConfirmCredit({ show: true, cost: creditCost });
@@ -370,7 +372,6 @@ export default function CreateTaskPage() {
                         setUploadStatus("idle"); 
                         const displayPrice = ((creditCost / 10) - 0.01).toFixed(2);
                         setPaymentPrice(displayPrice);
-                        setCurrentTaskId(data.taskId || ""); // Store taskId for PaymentModal
                         setShowPayment(true);
                         return;
                     }
@@ -407,7 +408,8 @@ export default function CreateTaskPage() {
                 body: JSON.stringify({ 
                     walletAddress: address, 
                     amount: -cost,
-                    plan: 'usage'
+                    plan: 'usage',
+                    paymentId: currentTaskId // Link transaction to Task ID for deduplication
                 })
             });
             await refreshCredits();
