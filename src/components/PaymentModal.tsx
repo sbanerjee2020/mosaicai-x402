@@ -137,7 +137,7 @@ export default function PaymentModal({
   
   // STRIPE INTENT FETCH
   useEffect(() => {
-    if (paymentMethod === "CARD" && !clientSecret && parseFloat(price) > 0) {
+    if (paymentMethod === "CARD" && !clientSecret && parseFloat(price) > 0 && status === "negotiating") {
         fetch("/api/stripe/payment-intent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -159,7 +159,7 @@ export default function PaymentModal({
         })
         .catch(err => console.error("Stripe API Error", err));
     }
-  }, [paymentMethod, price, clientSecret, mode]);
+  }, [paymentMethod, price, clientSecret, mode, status]); // Added status dependency
 
   const fetchData = async (provider: BrowserProvider, address: string) => {
       try {

@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Zap, Shield, Sparkles, Database, Mic, Heart, Check, ArrowRight, Info, CreditCard, FileText } from "lucide-react";
 import PaymentModal from "@/components/PaymentModal";
 import { useWallet } from "@/context/WalletContext";
 
 export default function PricingPage() {
+    const router = useRouter();
     const { credits, refreshCredits } = useWallet();
     const [selectedBundle, setSelectedBundle] = useState<{ name: string; credits: number; price: string } | null>(null);
 
@@ -222,8 +224,9 @@ export default function PricingPage() {
                     <PaymentModal 
                         price={selectedBundle.price}
                         creditsToBuy={selectedBundle.credits}
-                        onSuccess={() => {
+                        onSuccess={(txId) => {
                             setSelectedBundle(null);
+                            router.push(`/payment-success?payment_intent=${txId}`);
                         }}
                         onCancel={() => setSelectedBundle(null)}
                         mode="recharge"
