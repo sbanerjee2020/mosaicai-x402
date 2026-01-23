@@ -332,6 +332,7 @@ export default function CreateTaskPage() {
         if (files.length === 0 && !currentTaskId) return;
         
         setUploadStatus("uploading");
+        setProgressType(activeTab);
         setLoadingMessage(paymentToken ? "Payment Verified. Starting Agent..." : "Starting Agent...");
 
         try {
@@ -380,7 +381,7 @@ export default function CreateTaskPage() {
                  const data = await res.json();
                  // Async Handoff
                  setProgressTaskId(data.id);
-                 setProgressType(activeTab);
+                 // setProgressType(activeTab); // NOW HANDLED ABOVE
                  setUploadStatus("processing"); 
                  // We do NOT redirect automatically anymore. 
                  // We show the ProgressOverlay with "processing" state.

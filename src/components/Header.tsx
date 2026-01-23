@@ -4,14 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useWallet } from "@/context/WalletContext";
-import { Loader2, Zap, Wallet, ChevronDown, LogOut } from "lucide-react";
+import { Loader2, Zap, Wallet, ChevronDown, LogOut, HelpCircle } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import NetworkSelector from "./NetworkSelector";
+import FAQModal from "./FAQModal";
 
 export default function Header({ showLogo = true, className = "" }: { showNav?: boolean, showLogo?: boolean, className?: string }) {
     const { resolvedTheme } = useTheme();
     const { isConnected, isConnecting, address, connect, disconnect, credits, balance } = useWallet();
     const [showDropdown, setShowDropdown] = useState(false);
+    const [showFAQ, setShowFAQ] = useState(false);
     const [mounted, setMounted] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -29,6 +31,18 @@ export default function Header({ showLogo = true, className = "" }: { showNav?: 
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
+
+    // Intercept connection to show Help first
+    const handleConnect = () => {
+        const hasSeenFAQ = localStorage.getItem("hasSeenFAQ");
+        if (!hasSeenFAQ) {
+            setShowFAQ(true);
+            localStorage.setItem("hasSeenFAQ", "true");
+        } else {
+            connect();
+        }
+    };
+
     return (
         <header className={`${className} ${showLogo ? 'fixed top-0 left-0 w-full' : 'relative'} z-50 px-6 h-16 flex justify-between items-center bg-transparent`}>
             {/* Logo area - Horizontal Lockup + "x402" */}
@@ -59,13 +73,22 @@ export default function Header({ showLogo = true, className = "" }: { showNav?: 
             ) : <div />}
 
             <div className="flex items-center gap-3">
+                 {/* Help Button */}
+                 <button 
+                    onClick={() => setShowFAQ(true)}
+                    className="p-2 mr-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full text-zinc-500 hover:text-black dark:hover:text-white transition-colors"
+                    title="Help & FAQ"
+                >
+                    <HelpCircle className="w-5 h-5" />
+                </button>
+
                 {/* Network Selector */}
                 <NetworkSelector />
 
                 {/* Wallet Connection */}
                 {!isConnected ? (
                     <button
-                        onClick={() => connect()}
+                        onClick={handleConnect}
                         disabled={isConnecting}
                         className="flex items-center gap-2 px-4 py-2 bg-foreground text-background text-xs font-bold uppercase tracking-wider rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
                     >
@@ -152,6 +175,8 @@ export default function Header({ showLogo = true, className = "" }: { showNav?: 
                     </div>
                 )}
             </div>
+
+            <FAQModal isOpen={showFAQ} onClose={() => setShowFAQ(false)} />
         </header>
     );
 }

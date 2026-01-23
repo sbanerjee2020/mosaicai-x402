@@ -4,11 +4,23 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import UsageVisualizations from "@/components/UsageVisualizations";
 import { motion } from "framer-motion";
+import { useState } from "react";
+import FAQModal from "@/components/FAQModal";
+import ConnectActionModal from "@/components/ConnectActionModal";
+import { useWallet } from "@/context/WalletContext";
 
 export default function Home() {
     const router = useRouter();
+    const [showFAQ, setShowFAQ] = useState(false);
+    const [showConnectModal, setShowConnectModal] = useState(false);
+    const { isConnected, connect } = useWallet();
 
     const handleExplore = async () => {
+        if (!isConnected) {
+            setShowConnectModal(true);
+            return;
+        }
+        
         router.push("/dashboard");
     };
 
@@ -65,6 +77,15 @@ export default function Home() {
                     </div>
                 </section>
             </div>
+            
+            <ConnectActionModal 
+                isOpen={showConnectModal} 
+                onClose={() => setShowConnectModal(false)}
+                onConnect={connect}
+                onViewInstructions={() => setShowFAQ(true)}
+            />
+
+            <FAQModal isOpen={showFAQ} onClose={() => setShowFAQ(false)} />
         </main>
     );
 }
