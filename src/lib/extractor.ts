@@ -1,5 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { DARRecord, PropertyData, AgentType } from "@/types/property";
+// @ts-ignore
+import officeParser from 'officeparser';
 
 const getGenAI = () => {
     const key = process.env.GEMINI_API_KEY || "AI_KEY_PLACEHOLDER";
@@ -12,8 +14,93 @@ export interface FileData {
     buffer: Buffer;
 }
 
-function generateObjectId() {
-    return Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+function getMimeTypeFromExt(name: string): string {
+    const n = name.toLowerCase();
+    if (n.endsWith(".pdf")) return "application/pdf";
+    if (n.match(/\.(jpg|jpeg|png|webp|heic)$/)) return "image/png";
+    if (n.match(/\.(doc|docx)$/)) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    if (n.match(/\.(xls|xlsx)$/)) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    if (n.match(/\.(ppt|pptx)$/)) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    if (n.endsWith(".csv")) return "text/csv";
+    if (n.endsWith(".html") || n.endsWith(".htm")) return "text/html";
+    if (n.endsWith(".txt")) return "text/plain";
+    return "application/octet-stream";
+}
+
+// Wrapper for callback-style officeParser or to ensure simple async usage
+function parseOfficeWrapper(buffer: Buffer): Promise<string> {
+    return new Promise((resolve, reject) => {
+        try {
+            // Check if parseOfficeAsync exists (modern version)
+            if (typeof officeParser.parseOfficeAsync === 'function') {
+                officeParser.parseOfficeAsync(buffer)
+                    .then(resolve)
+                    .catch(reject);
+            } else {
+                // Fallback to callback style
+                officeParser.parseOffice(buffer, (arg1: any, arg2: any) => {
+                    // Robust check for (data, err) vs (err, data) signatures
+                    const possibleErr = (arg1 instanceof Error) ? arg1 : (arg2 instanceof Error ? arg2 : null);
+                    const possibleData = (typeof arg1 === 'string') ? arg1 : (typeof arg2 === 'string' ? arg2 : "");
+
+                    if (possibleErr) reject(possibleErr);
+                    else resolve(possibleData);
+                });
+            }
+        } catch (e) {
+            reject(e);
+        }
+    });
+}
+
+async function prepareGeminiParts(files: FileData[]) {
+    return Promise.all(files.map(async (file) => {
+        const mimeType = file.type || getMimeTypeFromExt(file.name);
+
+        console.log(`[Extractor] Processing ${file.name} (${mimeType})`);
+
+        if (mimeType.startsWith("image/") || mimeType === "application/pdf") {
+            return {
+                inlineData: {
+                    data: file.buffer.toString("base64"),
+                    mimeType: mimeType.startsWith("image/") ? "image/jpeg" : "application/pdf"
+                }
+            };
+        } else {
+            // Text extraction for Office/Text files
+            let text = "";
+            try {
+                if (mimeType.startsWith('text/') || mimeType === 'text/csv' || mimeType === 'text/html' || mimeType === 'text/plain') {
+                    text = file.buffer.toString('utf-8');
+                } else {
+                    // Office Parser for DOC, XLS, PPT
+                    try {
+                        text = await parseOfficeWrapper(file.buffer);
+                    } catch (err) {
+                        console.error("[Extractor] Office Parser failed, falling back to raw text:", err);
+                        // Fallback: try reading as text (e.g. for CSV masked as xls)
+                        text = file.buffer.toString('utf-8');
+                    }
+                }
+            } catch (e) {
+                console.error("[Extractor] Text extraction failed:", e);
+                text = "Error extracting text content from file.";
+            }
+
+            // Ensure text is a string
+            if (typeof text !== 'string') {
+                console.warn("[Extractor] Extracted content was not a string:", typeof text);
+                text = String(text || "");
+            }
+
+            // Limit text size/clean up
+            const cleanText = text.replace(/[\x00-\x09\x0B-\x0C\x0E-\x1F\x7F-\x9F]/g, " "); // Remove control chars
+
+            return {
+                text: `filename: ${file.name}\n---\n${cleanText.substring(0, 100000)}`
+            };
+        }
+    }));
 }
 
 export async function extractDataFromDocument(files: FileData[], agentType: AgentType = 'property'): Promise<DARRecord> {
@@ -27,17 +114,17 @@ export async function extractDataFromDocument(files: FileData[], agentType: Agen
 }
 
 async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
-    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" }); // Use 1.5 Flash for huge context
     console.log(`[PropertyExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert real estate analyst. 
-    Analyze the provided property document(s) (PDFs, Images) and extract the following structured data.
+    Analyze the provided property document(s) (PDFs, Images, Excel, Word, Text) and extract the following structured data.
     
     1. Basic Details: Address, Price (numeric), Currency, Bedrooms, Bathrooms, Sqft.
     2. Description: A compelling marketing summary.
     3. Features: A list of key amenities and features.
-    4. Investment Highlights: Extract specific "Investment Highlights" or "Key Selling Points" as a list of bullet points. These are crucial for investors (e.g., "Triple Net Lease", "High Traffic Count").
-    5. Property Facts: Extract key-value pairs of technical data (e.g., "Zoning": "Commercial", "Year Built": "2024", "Parking": "50 Spaces", "Lot Size": "2.5 Acres").
+    4. Investment Highlights: Extract specific "Investment Highlights" or "Key Selling Points".
+    5. Property Facts: Extract key-value pairs of technical data (e.g., "Zoning", "Year Built", "Parking").
     6. Agent: Name and Contact info.
 
     Return ONLY raw JSON matching this schema:
@@ -55,27 +142,16 @@ async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
       "investmentHighlights": string[],
       "propertyFacts": { "Key": "Value" }
     }
-  `;
+    `;
 
     try {
-        const parts = await Promise.all(
-            files.map(async (file) => {
-                return {
-                    inlineData: {
-                        data: file.buffer.toString("base64"),
-                        mimeType: file.type || "application/pdf"
-                    }
-                };
-            })
-        );
-
+        const parts = await prepareGeminiParts(files);
         const result = await model.generateContent([prompt, ...parts]);
         const response = await result.response;
         let text = response.text();
 
         // Clean JSON markdown
         text = text.replace(/```json/g, "").replace(/```/g, "").trim();
-
         const data: Partial<PropertyData> = JSON.parse(text);
 
         return {
@@ -111,18 +187,13 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
     console.log(`[LeaseExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert legal lease analyst.
-    Analyze the provided commercial/residential lease document(s) (PDFs or Images) and extract the following structured data.
+    Analyze the provided commercial/residential lease document(s) (PDFs, Images, Word, Text) and extract the following structured data.
 
     1. Tenant & Landlord Names.
     2. Lease Dates: Start, End.
     3. Financials: Monthly Rent, Security Deposit, and **Lease Area (Square Footage)**.
-    4. Clauses: Extract ALL important clauses with their Title, specific Value/Limit (if any), and a brief Description/Excerpt. Focus on:
-       - Termination Options
-       - Renewal Options
-       - Rent Escalations
-       - Use Permitted/Prohibited
-       - Insurance Requirements
-       - Subleasing
+    4. Clauses: Extract ALL important clauses with their Title, specific Value/Limit (if any), and a brief Description. focus on:
+       - Termination, Renewal, Rent Escalations, Use, Insurance, Subleasing.
 
     Return ONLY raw JSON matching this schema:
     {
@@ -140,36 +211,8 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
     `;
 
     try {
-        const supportedMimeTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
-
-        const filteredFiles = files.filter(f => {
-            const type = f.type || (f.name.endsWith(".pdf") ? "application/pdf" : "");
-            return supportedMimeTypes.includes(type);
-        });
-
-        if (filteredFiles.length === 0) {
-            console.error("[LeaseExtractor] No supported files found (PDF/Images only). Files received:", files.map(f => `${f.name} (${f.type})`));
-            throw new Error("No supported documents found. Please upload PDF or Image files.");
-        }
-
-        const parts = await Promise.all(
-            filteredFiles.map(async (file) => {
-                const mimeType = file.type || (file.name.endsWith(".pdf") ? "application/pdf" : "application/pdf");
-
-                console.log(`[LeaseExtractor] Sending to Gemini: ${file.name}, Type: ${mimeType}, Size: ${file.buffer.length} bytes`);
-
-                if (file.buffer.length === 0) {
-                    throw new Error(`File ${file.name} is empty.`);
-                }
-
-                return {
-                    inlineData: {
-                        data: file.buffer.toString("base64"),
-                        mimeType
-                    }
-                };
-            })
-        );
+        // Reuse new unified processing - removed pre-filtering!
+        const parts = await prepareGeminiParts(files);
 
         const result = await model.generateContent([prompt, ...parts]);
         const response = await result.response;
@@ -195,7 +238,7 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
                 bedrooms: null, bathrooms: null, sqft: null,
                 imageUrl: null, images: [], agentName: null, agentContact: null,
                 features: [], investmentHighlights: [], propertyFacts: {}
-            }, // Empty property data
+            },
             leaseData: {
                 tenantName: data.tenantName || null,
                 landlordName: data.landlordName || null,
@@ -221,22 +264,19 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
         throw new Error(error.message || "Failed to extract lease data");
     }
 }
+
 async function extractPodcastData(files: FileData[]): Promise<DARRecord> {
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
     console.log(`[PodcastExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert real estate podcast producer and scriptwriter.
-    Create a highly engaging 2-person podcast script based on the provided real estate document(s).
+    Create a highly engaging 2-person podcast script based on the provided real estate document(s) (PDF, Docs, Excel, etc).
     
     Cast:
-    - Alex: The charismatic host who asks insightful questions and guides the conversation.
-    - Jamie: The seasoned real estate market expert who provides deep analysis and data-driven insights.
+    - Alex: The charismatic host.
+    - Jamie: The seasoned data-driven expert.
     
-    Structure:
-    1. Hook: Start with a catchy intro about why this specific property or document is interesting.
-    2. Deep Dive: Discuss the key details, financials, and implications.
-    3. Takeaway: End with a "why it matters" summary.
-    
+    Structure: Hook, Deep Dive (Financials, Facts), Takeaway.
     Tone: Professional, conversational, and energetic.
 
     Return ONLY raw JSON matching this schema:
@@ -250,18 +290,7 @@ async function extractPodcastData(files: FileData[]): Promise<DARRecord> {
     `;
 
     try {
-        const parts = await Promise.all(
-            files.map(async (file) => {
-                const mimeType = file.type || (file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg");
-                return {
-                    inlineData: {
-                        data: file.buffer.toString("base64"),
-                        mimeType
-                    }
-                };
-            })
-        );
-
+        const parts = await prepareGeminiParts(files);
         const result = await model.generateContent([prompt, ...parts]);
         const response = await result.response;
         let text = response.text();

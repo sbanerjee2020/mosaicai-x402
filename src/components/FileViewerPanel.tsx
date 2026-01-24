@@ -18,8 +18,9 @@ export default function FileViewerPanel({ isOpen, onClose, files = [], title = "
     if (!files || files.length === 0) return null;
 
     const activeFile = files[activeFileIndex];
-    const isImage = activeFile.match(/\.(jpeg|jpg|gif|png|webp)$/i) != null;
-    const isPdf = activeFile.match(/\.pdf$/i) != null;
+    const isImage = activeFile.match(/\.(jpeg|jpg|gif|png|webp|heic)$/i) != null;
+    const isOffice = activeFile.match(/\.(doc|docx|xls|xlsx|ppt|pptx)$/i) != null;
+    const isLocal = activeFile.startsWith('/');
 
     return (
         <AnimatePresence>
@@ -101,6 +102,33 @@ export default function FileViewerPanel({ isOpen, onClose, files = [], title = "
                                         className="object-contain" 
                                     />
                                 </div>
+                            ) : isOffice ? (
+                                isLocal ? (
+                                    <div className="flex flex-col items-center justify-center h-full text-zinc-400 gap-4 p-8 text-center animate-in fade-in zoom-in-95 duration-300">
+                                        <div className="w-20 h-20 bg-zinc-900 rounded-3xl flex items-center justify-center mb-2 border border-zinc-800 shadow-xl">
+                                            <FileText className="w-10 h-10 opacity-30" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-white font-bold text-lg mb-2">Preview Unavailable Locally</h3>
+                                            <p className="text-sm text-zinc-500 max-w-xs mx-auto leading-relaxed">
+                                                Office documents cannot be previewed when running on localhost. Please download the file to view it.
+                                            </p>
+                                        </div>
+                                        <a 
+                                            href={activeFile} 
+                                            download
+                                            className="px-8 py-3 bg-white text-black rounded-full font-bold text-sm hover:bg-zinc-200 transition-colors shadow-lg shadow-white/5 mt-4"
+                                        >
+                                            Download File
+                                        </a>
+                                    </div>
+                                ) : (
+                                    <iframe 
+                                        src={`https://docs.google.com/gview?url=${encodeURIComponent(activeFile)}&embedded=true`} 
+                                        className="w-full h-full border-none rounded-lg bg-white"
+                                        title="Office Preview"
+                                    />
+                                )
                             ) : (
                                 <iframe 
                                     src={activeFile} 

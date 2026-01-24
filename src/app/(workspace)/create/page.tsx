@@ -490,7 +490,7 @@ export default function CreateTaskPage() {
                     <h3 className="font-bold text-lg mb-6 flex items-center gap-2">
                         {activeTab === 'marketing' ? 'Upload Offering Memorandum Assets' : (activeTab === 'podcast' ? 'Upload Podcast Document' : 'Upload Lease Document')}
                         <span className="text-xs px-2 py-1 bg-zinc-100 dark:bg-zinc-800 rounded-full font-normal text-zinc-500">
-                             {activeTab === 'marketing' ? 'Images Supported' : 'PDF Supported'}
+                             PDF, DOCX, XLSX, CSV & Images Supported
                         </span>
                     </h3>
 
