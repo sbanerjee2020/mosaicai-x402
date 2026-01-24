@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { PropertyData } from "@/types/property";
-
+import FileViewerPanel from "@/components/FileViewerPanel";
 
 function formatCurrency(amount: number | null, currency: string | null) {
   if (!amount) return "Price Upon Request";
@@ -22,6 +22,7 @@ export default function Microsite() {
   const [data, setData] = useState<PropertyData | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState<string | null>(null);
+  const [showFiles, setShowFiles] = useState(false);
 
   useEffect(() => {
     fetch(`/api/microsite/${id}`)
@@ -72,6 +73,7 @@ export default function Microsite() {
   return (
     <div className="min-h-screen bg-zinc-950 text-white selection:bg-mosaic-blue/20 transition-colors duration-300">
 
+      <div className={`transition-all duration-300 ${showFiles ? 'md:mr-[50vw] lg:mr-[45vw]' : 'mr-0'}`}>
       
       <div className="absolute top-0 left-0 p-6 z-20 flex items-center gap-4">
         <Link href="/?view=main" className="w-10 h-10 rounded-full bg-zinc-900/50 border border-zinc-800 flex items-center justify-center hover:bg-zinc-800 transition-colors">
@@ -80,6 +82,17 @@ export default function Microsite() {
         <div className="relative w-40 h-12">
             <Image src="/logo-dark.png" alt="Mosaic AI" fill className="object-contain" />
         </div>
+
+        {/* Top Header View Source Button */}
+        {data.originalFiles && data.originalFiles.length > 0 && (
+             <button
+                 onClick={() => setShowFiles(!showFiles)}
+                 className={`ml-4 px-4 py-2 rounded-full text-xs font-bold backdrop-blur-md border transition-all flex items-center gap-2 ${showFiles ? 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-500/20' : 'bg-zinc-900/50 text-zinc-300 border-zinc-700 hover:bg-zinc-800 hover:text-white'}`}
+             >
+                 <span className="text-lg">📄</span> 
+                 {showFiles ? "Close Source" : "View Source Docs"}
+             </button>
+        )}
       </div>
 
       {/* Hero Section */}
@@ -117,7 +130,7 @@ export default function Microsite() {
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-6 py-20 grid grid-cols-1 lg:grid-cols-12 gap-16">
+      <div className={`max-w-7xl mx-auto px-6 py-20 grid grid-cols-1 gap-16 ${showFiles ? '' : 'lg:grid-cols-12'}`}>
         
         {/* Main Content */}
         <div className="lg:col-span-8 space-y-20">
@@ -237,12 +250,30 @@ export default function Microsite() {
                     >
                         Download Brochure (JSON)
                     </button>
+
+                    {data.originalFiles && data.originalFiles.length > 0 && (
+                        <button 
+                            onClick={() => setShowFiles(!showFiles)}
+                            className={`w-full mt-3 py-4 border border-dashed border-zinc-700 font-medium rounded-xl transition-colors flex items-center justify-center gap-2 ${showFiles ? 'bg-blue-600 text-white border-blue-600' : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white'}`}
+                        >
+                            <span className="text-lg">📄</span> {showFiles ? "Close Source Docs" : "View Source Docs"}
+                        </button>
+                    )}
                 </div>
             </div>
 
         </div>
 
       </div>
+      </div>
+
+
+      <FileViewerPanel 
+          isOpen={showFiles}
+          onClose={() => setShowFiles(false)}
+          files={data.originalFiles}
+          title="Listing Documents"
+      />
     </div>
   );
 }

@@ -15,7 +15,8 @@ export async function processInBackground(
     paymentToken?: string,
     ownerAddress?: string,
     uploadedImageUrls: string[] = [],
-    price: string = "1.00"
+    price: string = "1.00",
+    originalFileUrls: string[] = [] // New Argument
 ) {
     console.log(`[ASYNC] Starting processing for Task: ${taskId}`);
     try {
@@ -34,6 +35,24 @@ export async function processInBackground(
             // Fallback: Search online for images (Only for Property Agent)
             // ... (Keeping this logic if needed, but simplified for async)
         }
+
+        // --- FIX: Restore Source File URLs ---
+        console.log(`[ASYNC] Restoring original files for ${taskId}:`, originalFileUrls);
+        if (originalFileUrls.length > 0) {
+            if (agentType === 'lease') {
+                if (!darRecord.leaseData) darRecord.leaseData = {} as any;
+                // @ts-ignore
+                darRecord.leaseData.originalFiles = originalFileUrls;
+            } else if (agentType === 'podcast') {
+                if (!darRecord.podcastData) darRecord.podcastData = {} as any;
+                // @ts-ignore
+                darRecord.podcastData.originalFiles = originalFileUrls;
+            } else {
+                // Property / Marketing
+                darRecord.data.originalFiles = originalFileUrls;
+            }
+        }
+        // ----------------------------------------
 
         // Add Payment Info (if any)
         if (paymentToken) {
@@ -238,7 +257,8 @@ export async function POST(req: NextRequest) {
             authHeader || undefined,
             walletAddress,
             savedImageUrls,
-            price.toString()
+            price.toString(),
+            gcsFilePaths // Pass the file paths
         );
 
         return NextResponse.json({

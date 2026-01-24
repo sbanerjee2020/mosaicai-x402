@@ -13,6 +13,8 @@ import ScenarioBuilder from "@/components/ScenarioBuilder";
 import { analyzeLease } from "@/lib/financials";
 import { useWallet } from "@/context/WalletContext";
 
+import FileViewerPanel from "@/components/FileViewerPanel";
+
 export default function LeaseReportPage() {
     const params = useParams();
     const id = params.id as string;
@@ -22,6 +24,7 @@ export default function LeaseReportPage() {
     const [loading, setLoading] = useState(true);
     const [analyzedData, setAnalyzedData] = useState<any>(null);
     const [isEditing, setIsEditing] = useState(false);
+    const [showFileViewer, setShowFileViewer] = useState(false);
     const { address } = useWallet();
 
     useEffect(() => {
@@ -107,122 +110,156 @@ export default function LeaseReportPage() {
 
     if (!record || !record.leaseData || !analyzedData) return <div>Not Found</div>;
 
+    const mainContentClass = showFileViewer 
+        ? "transition-all duration-300 md:mr-[50vw] lg:mr-[45vw]" 
+        : "transition-all duration-300 mr-0";
+
     return (
-        <div className="min-h-screen bg-zinc-950 text-white font-sans selection:bg-indigo-500/30">
-            {/* Header */}
-            <header className="border-b border-zinc-800 bg-zinc-900/50 backdrop-blur-md sticky top-0 z-50">
-                <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <Link href="/dashboard" className="text-zinc-400 hover:text-white transition-colors">← Dashboard</Link>
-                        <div className="h-6 w-px bg-zinc-700 mx-2" />
-                        <h1 className="font-bold text-lg">{analyzedData.tenantName || "Unknown Tenant"} Lease</h1>
-                        <span className="text-xs px-2 py-0.5 rounded bg-green-500/20 text-green-400 font-mono">ACTIVE</span>
-                    </div>
+        <div className="min-h-screen bg-zinc-950 text-white font-sans selection:bg-indigo-500/30 overflow-x-hidden">
+            <div className={mainContentClass}>
+                {/* Header */}
+                <header className="border-b border-zinc-800 bg-zinc-900/50 backdrop-blur-md sticky top-0 z-50">
+                    <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+                        {/* ... existing header content ... */}
+                        <div className="flex items-center gap-4">
+                            {!showFileViewer && (
+                                <>
+                                    <Link href="/dashboard" className="text-zinc-400 hover:text-white transition-colors">← Dashboard</Link>
+                                    <div className="h-6 w-px bg-zinc-700 mx-2" />
+                                </>
+                            )}
+                            <h1 className="font-bold text-lg">{analyzedData.tenantName || "Unknown Tenant"} Lease</h1>
+                            <span className="text-xs px-2 py-0.5 rounded bg-green-500/20 text-green-400 font-mono">ACTIVE</span>
+                        </div>
 
-                    <div className="flex items-center gap-2">
-                         <div className="flex gap-2 mr-4 bg-black/40 p-1 rounded-xl shadow-inner border border-zinc-800">
-                            <TabButton active={activeTab === "abstract"} onClick={() => setActiveTab("abstract")}>
-                                📄 Abstract
-                            </TabButton>
-                             <TabButton active={activeTab === "financials"} onClick={() => setActiveTab("financials")}>
-                                  📊 Financials
-                             </TabButton>
-                         </div>
-                        
-                        {isEditing ? (
-                            <button 
-                                onClick={handleSave}
-                                className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-500 text-white text-sm font-bold transition-all shadow-lg shadow-green-600/20"
-                            >
-                                Save Changes
-                            </button>
-                        ) : (
-                            <>
-                                <button 
-                                    onClick={() => setIsEditing(true)}
-                                    className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium transition-all"
-                                >
-                                    Edit Analysis
-                                </button>
-                                <button 
-                                    onClick={handleDownload}
-                                    className="px-4 py-2 rounded-lg bg-mosaic-blue hover:bg-blue-500 text-white text-sm font-medium transition-all shadow-lg shadow-blue-600/20"
-                                >
-                                    Download
-                                </button>
-                            </>
-                        )}
-                    </div>
-                </div>
-            </header>
+                        <div className="flex items-center gap-2">
+                             <div className="flex gap-2 mr-4 bg-black/40 p-1 rounded-xl shadow-inner border border-zinc-800">
+                                <TabButton active={activeTab === "abstract"} onClick={() => setActiveTab("abstract")}>
+                                    📄 {(!showFileViewer) && "Abstract"}
+                                </TabButton>
+                                 <TabButton active={activeTab === "financials"} onClick={() => setActiveTab("financials")}>
+                                      📊 {(!showFileViewer) && "Financials"}
+                                 </TabButton>
+                             </div>
+                             
+                             {/* View Original Button */}
+                             {analyzedData.originalFiles && analyzedData.originalFiles.length > 0 && (
+                                 <button
+                                     onClick={() => setShowFileViewer(!showFileViewer)}
+                                     className={`px-4 py-2 mr-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${showFileViewer ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white'}`}
+                                 >
+                                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                     </svg>
+                                     {showFileViewer ? 'Close' : 'View Original'}
+                                 </button>
+                             )}
 
-            <main className="max-w-7xl mx-auto px-6 py-8">
-                {activeTab === "abstract" && (
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        {/* Abstract Sidebar */}
-                        <div className="space-y-6">
-                            <SectionTitle>Key Terms</SectionTitle>
-                            <EditCard 
-                                label="Tenant" 
-                                value={analyzedData.tenantName} 
-                                isEditing={isEditing}
-                                onChange={(val: string) => setAnalyzedData({...analyzedData, tenantName: val})}
-                            />
-                            <EditCard 
-                                label="Landlord" 
-                                value={analyzedData.landlordName} 
-                                isEditing={isEditing}
-                                onChange={(val: string) => setAnalyzedData({...analyzedData, landlordName: val})}
-                            />
-                             <EditCard 
-                                label="Area (sqft)" 
-                                value={analyzedData.financials?.area} 
-                                isEditing={isEditing}
-                                onChange={(val: string) => setAnalyzedData({...analyzedData, financials: {...analyzedData.financials, area: val}})}
-                            />
-                            <div className="grid grid-cols-2 gap-4">
+                            {!showFileViewer && (
+                                isEditing ? (
+                                    <button 
+                                        onClick={handleSave}
+                                        className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-500 text-white text-sm font-bold transition-all shadow-lg shadow-green-600/20"
+                                    >
+                                        Save Changes
+                                    </button>
+                                ) : (
+                                    <>
+                                        <button 
+                                            onClick={() => setIsEditing(true)}
+                                            className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium transition-all"
+                                        >
+                                            Edit Analysis
+                                        </button>
+                                        <button 
+                                            onClick={handleDownload}
+                                            className="px-4 py-2 rounded-lg bg-mosaic-blue hover:bg-blue-500 text-white text-sm font-medium transition-all shadow-lg shadow-blue-600/20"
+                                        >
+                                            Download
+                                        </button>
+                                    </>
+                                )
+                            )}
+                        </div>
+                    </div>
+                </header>
+
+                <main className="max-w-7xl mx-auto px-6 py-8">
+                    {activeTab === "abstract" && (
+                        <div className={`grid grid-cols-1 gap-8 ${showFileViewer ? '' : 'lg:grid-cols-3'}`}>
+                            {/* Abstract Sidebar */}
+                            <div className="space-y-6">
+                                <SectionTitle>Key Terms</SectionTitle>
                                 <EditCard 
-                                    label="Start Date" 
-                                    value={analyzedData.leaseStartDate} 
+                                    label="Tenant" 
+                                    value={analyzedData.tenantName} 
                                     isEditing={isEditing}
-                                    onChange={(val: string) => setAnalyzedData({...analyzedData, leaseStartDate: val})}
+                                    onChange={(val: string) => setAnalyzedData({...analyzedData, tenantName: val})}
                                 />
                                 <EditCard 
-                                    label="End Date" 
-                                    value={analyzedData.leaseEndDate} 
+                                    label="Landlord" 
+                                    value={analyzedData.landlordName} 
                                     isEditing={isEditing}
-                                    onChange={(val: string) => setAnalyzedData({...analyzedData, leaseEndDate: val})}
+                                    onChange={(val: string) => setAnalyzedData({...analyzedData, landlordName: val})}
                                 />
+                                 <EditCard 
+                                    label="Area (sqft)" 
+                                    value={analyzedData.financials?.area} 
+                                    isEditing={isEditing}
+                                    onChange={(val: string) => setAnalyzedData({...analyzedData, financials: {...analyzedData.financials, area: val}})}
+                                />
+                                <div className="grid grid-cols-2 gap-4">
+                                    <EditCard 
+                                        label="Start Date" 
+                                        value={analyzedData.leaseStartDate} 
+                                        isEditing={isEditing}
+                                        onChange={(val: string) => setAnalyzedData({...analyzedData, leaseStartDate: val})}
+                                    />
+                                    <EditCard 
+                                        label="End Date" 
+                                        value={analyzedData.leaseEndDate} 
+                                        isEditing={isEditing}
+                                        onChange={(val: string) => setAnalyzedData({...analyzedData, leaseEndDate: val})}
+                                    />
+                                </div>
+                            </div>
+                            
+                            {/* Clauses */}
+                            <div className="lg:col-span-2 space-y-6">
+                                 <SectionTitle>Critical Clauses</SectionTitle>
+                                 <div className="space-y-4">
+                                    {analyzedData.clauses.map((c: any, i: number) => (
+                                        <ClauseItem 
+                                            key={i} 
+                                            data={c} 
+                                            index={i} 
+                                            isEditing={isEditing} 
+                                            onUpdate={(updatedClause: any) => {
+                                                const newClauses = [...analyzedData.clauses];
+                                                newClauses[i] = updatedClause;
+                                                setAnalyzedData({...analyzedData, clauses: newClauses});
+                                            }} 
+                                        />
+                                    ))}
+                                 </div>
                             </div>
                         </div>
-                        
-                        {/* Clauses */}
-                        <div className="lg:col-span-2 space-y-6">
-                             <SectionTitle>Critical Clauses</SectionTitle>
-                             <div className="space-y-4">
-                                {analyzedData.clauses.map((c: any, i: number) => (
-                                    <ClauseItem 
-                                        key={i} 
-                                        data={c} 
-                                        index={i} 
-                                        isEditing={isEditing} 
-                                        onUpdate={(updatedClause: any) => {
-                                            const newClauses = [...analyzedData.clauses];
-                                            newClauses[i] = updatedClause;
-                                            setAnalyzedData({...analyzedData, clauses: newClauses});
-                                        }} 
-                                    />
-                                ))}
-                             </div>
-                        </div>
-                    </div>
-                )}
+                    )}
 
-                {activeTab === "financials" && (
-                    <LeaseFinancialsView data={analyzedData} />
-                )}
+                    {activeTab === "financials" && (
+                        <LeaseFinancialsView data={analyzedData} />
+                    )}
 
-            </main>
+                </main>
+            </div>
+            
+            <FileViewerPanel 
+                isOpen={showFileViewer} 
+                onClose={() => setShowFileViewer(false)} 
+                files={analyzedData.originalFiles} 
+                title={`${analyzedData.tenantName || 'Lease'} Documents`}
+            />
         </div>
     );
 }
