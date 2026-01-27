@@ -250,7 +250,7 @@ function TaskCard({ site, animFrame, viewMode = 'grid' }: { site: DARRecord; ani
 }
 
 export default function MicrositeList({ refreshTrigger, filter = "all", viewMode = "grid", onClear }: { refreshTrigger: number, filter?: string, viewMode?: 'grid' | 'list', onClear?: () => void }) {
-  const { address } = useWallet();
+  const { address, user } = useWallet();
   const [microsites, setMicrosites] = useState<DARRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [internalTrigger, setInternalTrigger] = useState(0);
@@ -264,16 +264,23 @@ export default function MicrositeList({ refreshTrigger, filter = "all", viewMode
 
   // Main Data Loading
   useEffect(() => {
-    if (!address) {
+    // If not connected AND not logged in, don't fetch
+    if (!address && !user) {
       setMicrosites([]);
       setLoading(false);
       return;
     }
 
     setLoading(true);
-    fetch("/api/tasks", {
-      headers: { "x-wallet-address": address }
-    })
+    // Use connected address, or fallback to user's saved address
+    const headers: Record<string, string> = {};
+    if (address) {
+        headers["x-wallet-address"] = address;
+    } else if (user?.walletAddress) {
+        headers["x-wallet-address"] = user.walletAddress;
+    }
+
+    fetch("/api/tasks", { headers })
       .then((res) => res.json())
       .then((data) => {
         let all = Array.isArray(data) ? data : (data.records || []);
@@ -287,7 +294,7 @@ export default function MicrositeList({ refreshTrigger, filter = "all", viewMode
         console.error(err);
         setLoading(false);
       });
-  }, [refreshTrigger, internalTrigger, address, filter]);
+  }, [refreshTrigger, internalTrigger, address, user, filter]);
 
   // Polling for active tasks
   useEffect(() => {
@@ -310,7 +317,12 @@ export default function MicrositeList({ refreshTrigger, filter = "all", viewMode
     );
   }
 
-  if (microsites.length === 0 && !loading) return null;
+  if (microsites.length === 0 && !loading) {
+      // If we have a user but no tasks -> Empty State
+      // If we have NO user and NO address -> Null (don't show empty state, likely auth loading or not logged in)
+      if (!address && !user) return null;
+      // return null if you want to hide section, but we usually want to show Empty State if logged in
+  }
 
   const activeTasks = microsites.filter(m => m.status === 'processing');
   const finishedTasks = microsites.filter(m => m.status !== 'processing');

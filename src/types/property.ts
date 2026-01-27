@@ -161,6 +161,7 @@ export interface DARRecord {
     leaseData?: LeaseData; // For Lease Agent
     podcastData?: PodcastData; // For Podcast Agent
     ownerAddress?: string; // Wallet address of the user who owns this record
+    userId?: string; // User ID of the owner
     rawText: string;
     createdAt: string;
     payment?: {

@@ -296,10 +296,24 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const respData = await res.json();
         if (!res.ok) throw new Error(respData.error);
         
+        // Optimistic update
         setUser({
             ...respData.user,
             credits: respData.user.credits
         });
+
+        // Force a backend session refresh to ensure cookies/state are perfectly synced
+        // This handles cases where cookies were rotated during merge
+        const authRes = await fetch('/api/auth/me');
+        if (authRes.ok) {
+            const authData = await authRes.json();
+            if (authData.authenticated && authData.user) {
+                setUser({
+                    ...authData.user,
+                    credits: authData.user.credits
+                });
+            }
+        }
     };
     
     // Sync: If wallet connects, we should fetch/create user profile?

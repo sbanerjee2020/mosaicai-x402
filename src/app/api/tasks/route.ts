@@ -13,11 +13,19 @@ export async function GET(req: NextRequest) {
 
     // Attempt to resolve wallet/user from session if header is missing or just to be safe
     const sessionUser = await getCurrentUser(req);
-    if (sessionUser) {
-        // If we have a session, fetch the real user to get their linked wallet
-        const dbUser = await User.findOne({ email: sessionUser.email });
+    const userId = sessionUser?.userId as string | undefined;
+
+    if (sessionUser && sessionUser.userId) {
+        // Use unified getUser to support both Mongo and FS
+        const { getUser } = await import("@/lib/db");
+        // We can skip getUser here if we trust session, but getUser ensures fresh wallet address linking
+        const dbUser = await getUser(sessionUser.userId as string);
+
         if (dbUser && dbUser.walletAddress) {
             walletAddress = dbUser.walletAddress;
+        } else if (sessionUser.walletAddress) {
+            // Fallback to session payload if available
+            walletAddress = sessionUser.walletAddress as string;
         }
     }
 
@@ -27,9 +35,10 @@ export async function GET(req: NextRequest) {
         return NextResponse.json(record);
     }
 
-    if (!walletAddress) {
+    if (!walletAddress && !userId) {
         return NextResponse.json([]);
     }
-    const records = await getRecords(walletAddress);
+    // Pass both identifiers to cover all bases (legacy wallet-only tasks + new user-bound tasks)
+    const records = await getRecords(walletAddress || undefined, userId);
     return NextResponse.json(records);
 }

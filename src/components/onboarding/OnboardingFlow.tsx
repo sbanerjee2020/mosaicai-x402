@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useWallet } from '@/context/WalletContext';
-import { Loader2, PartyPopper } from 'lucide-react';
+import { Loader2, PartyPopper, AlertCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 export default function OnboardingFlow() {
-    const { user, isConnected, updateProfile } = useWallet();
+    const { user, isConnected, updateProfile, logout } = useWallet();
     const [step, setStep] = useState<'none' | 'profile-setup' | 'welcome' | 'tour'>('none');
     const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     
     // Form for Profile Setup
     const [firstName, setFirstName] = useState('');
@@ -18,11 +19,20 @@ export default function OnboardingFlow() {
     useEffect(() => {
         // Trigger logic
         if (isConnected && user) {
-            // Check if profile is incomplete (missing name/email OR flag is false)
-            const isProfileIncomplete = !user.onboardingCompleted || !user.firstName || !user.lastName || !user.email;
+            console.log("[OnboardingDebug] User State:", { 
+                email: user.email, 
+                onboardingCompleted: user.onboardingCompleted,
+                flagType: typeof user.onboardingCompleted 
+            });
+
+            // Check if profile is incomplete (rely on valid flag from backend)
+            // Explicitly handle undefined/null as false
+            const isCompleted = user.onboardingCompleted === true;
+            const isProfileIncomplete = !isCompleted;
             
             if (isProfileIncomplete) {
                 // If wallet connected but profile incomplete -> Setup
+                console.log("[OnboardingDebug] Triggering Setup - Profile Incomplete");
                 setStep('profile-setup');
             } else if (localStorage.getItem('saw_onboarding') !== 'true') {
                  // If profile complete but haven't seen tour -> Welcome
@@ -34,12 +44,13 @@ export default function OnboardingFlow() {
     const handleProfileSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
+        setError(null);
         try {
             await updateProfile({ firstName, lastName, email });
             setStep('welcome');
-        } catch (error) {
-            console.error(error);
-            alert("Failed to update profile. Please try again.");
+        } catch (err: any) {
+            console.error(err);
+            setError(err.message || "Failed to update profile.");
         } finally {
             setIsLoading(false);
         }
@@ -61,12 +72,29 @@ export default function OnboardingFlow() {
                     <motion.div 
                         initial={{ scale: 0.9, opacity: 0 }} 
                         animate={{ scale: 1, opacity: 1 }}
-                        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg p-8 shadow-2xl"
+                        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg p-8 shadow-2xl relative"
                     >
+                        {/* Close/Disconnect Option */}
+                        <div className="absolute top-4 right-4">
+                            <button 
+                                onClick={logout}
+                                className="text-zinc-400 hover:text-red-500 text-xs font-semibold flex items-center gap-1"
+                            >
+                                Disconnect Wallet
+                            </button>
+                        </div>
+
                         <h2 className="text-2xl font-bold mb-2">Complete Your Profile</h2>
                         <p className="text-zinc-500 mb-6">
                             Tell us a bit about yourself to unlock full features and your <span className="text-green-600 font-bold">20 free credits</span>.
                         </p>
+
+                        {error && (
+                            <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-sm rounded-lg flex items-center gap-2">
+                                <AlertCircle className="w-4 h-4" />
+                                {error}
+                            </div>
+                        )}
 
                         <form onSubmit={handleProfileSubmit} className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">

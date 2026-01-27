@@ -70,7 +70,8 @@ const UserSchema = new mongoose.Schema({
 
 // Task Schema (formerly Microsite)
 const TaskSchema = new mongoose.Schema({
-    ownerAddress: { type: String, required: true, index: true },
+    userId: { type: String, index: true }, // New: Link to User ID
+    ownerAddress: { type: String, index: true }, // Keep optional/required based on legacy
     propertyAddress: { type: String },
     agentType: { type: String, default: 'property' },
     projectId: { type: String, index: true },

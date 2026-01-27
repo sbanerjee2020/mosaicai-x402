@@ -27,7 +27,7 @@ export async function POST(req: Request) {
 
         // 2. If no session, but walletAddress provided (e.g. initial connection flow)
         if (!user && walletAddress) {
-            identifier = walletAddress.toLowerCase();
+            identifier = (walletAddress as string).toLowerCase();
             user = await getUser(identifier);
         }
 
@@ -49,10 +49,92 @@ export async function POST(req: Request) {
         // Handle Email
         if (email && email !== user.email) {
             const existing = await getUser(email);
+
             if (existing) {
-                return NextResponse.json({ error: 'Email already in use' }, { status: 409 });
+                // COLLISION DETECTED: Merge Strategy
+                // Current user (wallet-only) is trying to claim an email that already exists.
+
+                // 1. Check if existing user already has a DIFFERENT wallet
+                if (existing.walletAddress && existing.walletAddress.toLowerCase() !== walletAddress?.toLowerCase()) {
+                    return NextResponse.json({ error: 'Email is already linked to a different wallet.' }, { status: 409 });
+                }
+
+                // 2. Perform Merge: Transfer data from Current (User) -> Existing (Target)
+                const targetUpdates: Partial<UserRecord> = {};
+
+                // Merge Credits
+                targetUpdates.credits = (existing.credits || 0) + (user.credits || 0);
+
+                // Merge Transactions
+                if (user.transactions && user.transactions.length > 0) {
+                    targetUpdates.transactions = [...(existing.transactions || []), ...user.transactions];
+                }
+
+                // Merge Processed Payments
+                if (user.processedPayments && user.processedPayments.length > 0) {
+                    targetUpdates.processedPayments = [...(existing.processedPayments || []), ...user.processedPayments];
+                }
+
+                // Link the Wallet
+                targetUpdates.walletAddress = walletAddress.toLowerCase();
+
+                // Ensure onboarding is marked complete if we have names
+                if ((existing.firstName || firstName) && (existing.lastName || lastName)) {
+                    targetUpdates.onboardingCompleted = true;
+                }
+                if (firstName) targetUpdates.firstName = firstName;
+                if (lastName) targetUpdates.lastName = lastName;
+
+                // 3. Update the Target User
+                const mergedUser = await updateUser(existing._id || existing.email!, targetUpdates); // Use ID or Email
+
+                if (!mergedUser) {
+                    return NextResponse.json({ error: 'Merge failed during update.' }, { status: 500 });
+                }
+
+                // 4. Delete the Source (Temporary Wallet) User
+                // Use the identifier we found originally for the current user
+                if (identifier) {
+                    await deleteUser(identifier);
+                }
+
+                // 5. Create NEW Session for the Merged User
+                const { createSessionToken } = await import('@/lib/auth');
+                const tokenPayload = {
+                    userId: mergedUser._id,
+                    email: mergedUser.email,
+                    walletAddress: mergedUser.walletAddress
+                };
+                const newToken = await createSessionToken(tokenPayload);
+
+                // 6. Return Response with New Cookie
+                const response = NextResponse.json({
+                    user: {
+                        id: mergedUser._id,
+                        email: mergedUser.email,
+                        firstName: mergedUser.firstName,
+                        lastName: mergedUser.lastName,
+                        credits: mergedUser.credits,
+                        walletAddress: mergedUser.walletAddress,
+                        onboardingCompleted: mergedUser.onboardingCompleted
+                    },
+                    merged: true
+                });
+
+                response.cookies.set('session_token', newToken, {
+                    httpOnly: true,
+                    secure: process.env.NODE_ENV === 'production',
+                    sameSite: 'lax',
+                    path: '/',
+                    maxAge: 60 * 60 * 24 * 7 // 7 days
+                });
+
+                return response;
+
+            } else {
+                // Email is free, proceed with normal update
+                updates.email = email;
             }
-            updates.email = email;
         }
 
         // Handle Wallet Linking

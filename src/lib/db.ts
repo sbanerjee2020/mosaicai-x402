@@ -24,13 +24,21 @@ async function writeJson(filePath: string, data: any[]) {
 
 // --- RECORDS (Microsites) ---
 
-export async function getRecords(ownerAddress?: string): Promise<DARRecord[]> {
+export async function getRecords(ownerAddress?: string, userId?: string): Promise<DARRecord[]> {
     const conn = await dbConnect();
 
     // MONGODB PATH
     if (conn) {
         try {
-            const query = ownerAddress ? { ownerAddress: ownerAddress.toLowerCase() } : {};
+            const query: any = {};
+            if (userId && ownerAddress) {
+                query.$or = [{ userId }, { ownerAddress: ownerAddress.toLowerCase() }];
+            } else if (userId) {
+                query.userId = userId;
+            } else if (ownerAddress) {
+                query.ownerAddress = ownerAddress.toLowerCase();
+            }
+
             const docs = await Task.find(query).sort({ createdAt: -1 }).lean();
             return docs.map((doc: any) => mapDocToRecord(doc));
         } catch (e) {
@@ -40,10 +48,11 @@ export async function getRecords(ownerAddress?: string): Promise<DARRecord[]> {
 
     // FS FALLBACK
     const records = await readJson(DB_FILE);
-    if (ownerAddress) {
-        return records.filter((r: DARRecord) => r.ownerAddress?.toLowerCase() === ownerAddress.toLowerCase());
-    }
-    return records;
+    return records.filter((r: DARRecord) => {
+        if (userId && r.userId === userId) return true;
+        if (ownerAddress && r.ownerAddress?.toLowerCase() === ownerAddress.toLowerCase()) return true;
+        return false;
+    });
 }
 
 export async function getRecord(id: string): Promise<DARRecord | null> {
@@ -89,6 +98,7 @@ export async function saveRecord(record: DARRecord): Promise<void> {
     }
 
     const updateData: any = {
+        userId: record.userId,
         ownerAddress: record.ownerAddress?.toLowerCase(),
         propertyAddress: propertyAddress,
         agentType: record.agentType || 'property',
@@ -193,15 +203,26 @@ export interface UserRecord {
 export async function getUser(identifier: string): Promise<UserRecord | null> {
     const conn = await dbConnect();
     const isEmail = identifier.includes('@');
-    const query = isEmail ? { email: identifier } : { walletAddress: identifier.toLowerCase() };
+    const isMongoId = identifier.length === 24 && /^[0-9a-fA-F]+$/.test(identifier);
+
+    let query;
+    if (isMongoId) {
+        query = { _id: identifier };
+    } else if (isEmail) {
+        query = { email: identifier };
+    } else {
+        query = { walletAddress: identifier.toLowerCase() };
+    }
 
     if (conn) {
         try {
             // Need to select password explicitly if we want to verify it
             // Mongoose: +password to select excluded field
             let user = await User.findOne(query).select('+password');
+
             // If fetching by wallet and not found, create (legacy behavior for credits)
-            if (!user && !isEmail) {
+            // ONLY create if looking up by Wallet Address, NOT by ID or Email
+            if (!user && !isEmail && !isMongoId) {
                 user = await User.create({ walletAddress: identifier.toLowerCase() });
             }
             if (!user) return null;
@@ -226,12 +247,15 @@ export async function getUser(identifier: string): Promise<UserRecord | null> {
 
     // FS Fallback
     const users = await readJson(USERS_FILE);
+    // isMongoId already defined at top of function
+
     let user = users.find((u: any) =>
-        (isEmail && u.email === identifier) ||
-        (!isEmail && u.walletAddress?.toLowerCase() === identifier.toLowerCase())
+        (isMongoId && u._id === identifier) ||
+        (!isMongoId && isEmail && u.email === identifier) ||
+        (!isMongoId && !isEmail && u.walletAddress?.toLowerCase() === identifier.toLowerCase())
     );
 
-    if (!user && !isEmail) {
+    if (!user && !isEmail && !isMongoId) {
         user = { walletAddress: identifier.toLowerCase(), credits: 2, plan: 'starter', transactions: [] };
         users.push(user);
         await writeJson(USERS_FILE, users);
@@ -527,6 +551,7 @@ function mapDocToRecord(doc: any): DARRecord {
 
     return {
         id: doc._id.toString(),
+        userId: doc.userId,
         agentType: agentType,
         status: doc.status || 'complete',
         projectId: doc.projectId,

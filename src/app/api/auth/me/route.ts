@@ -2,18 +2,29 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getUser } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
     try {
         // 1. Check for Session Cookie
         const sessionUser = await getCurrentUser(req);
 
-        if (sessionUser && sessionUser.email) {
+        if (sessionUser && (sessionUser.email || sessionUser.userId)) {
             // Fetch fresh user data from DB (or FS)
-            const dbUser = await getUser(sessionUser.email as string);
+            // Prioritize userId if available, else email
+            const identifier = (sessionUser.userId as string) || (sessionUser.email as string);
+            const dbUser = await getUser(identifier);
 
             if (dbUser) {
                 // Return user data (EXCLUDE password)
                 const { password, ...safeUser } = dbUser;
+
+                console.log("[API/Me] Returning user:", {
+                    email: safeUser.email,
+                    id: safeUser._id,
+                    onboardingCompleted: safeUser.onboardingCompleted
+                });
+
                 return NextResponse.json({
                     user: {
                         id: safeUser._id,
