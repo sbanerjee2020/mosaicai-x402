@@ -1,0 +1,55 @@
+
+import { NextResponse } from 'next/server';
+import { createSessionToken } from '@/lib/auth';
+import { getUser } from '@/lib/db';
+import { cookies } from 'next/headers';
+
+export async function POST(req: Request) {
+    try {
+        const { walletAddress } = await req.json();
+
+        if (!walletAddress) {
+            return NextResponse.json({ error: 'Wallet address required' }, { status: 400 });
+        }
+
+        // 1. Get or Create User via unified getUser (handles creation for wallets)
+        const user = await getUser(walletAddress);
+
+        if (!user) {
+            return NextResponse.json({ error: 'Failed to find or create user' }, { status: 500 });
+        }
+
+        // 2. Create Session
+        const token = await createSessionToken({
+            userId: user._id,
+            walletAddress: user.walletAddress, // Store wallet explicitly in session
+            role: 'user'
+        });
+
+        // 3. Set Cookie
+        const cookieStore = await cookies();
+        cookieStore.set('session_token', token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 60 * 60 * 24 * 7 // 7 days
+        });
+
+        return NextResponse.json({
+            success: true,
+            user: {
+                id: user._id,
+                walletAddress: user.walletAddress,
+                credits: user.credits,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                email: user.email,
+                onboardingCompleted: user.onboardingCompleted
+            }
+        });
+
+    } catch (error) {
+        console.error("Wallet Login Error:", error);
+        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    }
+}

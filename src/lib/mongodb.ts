@@ -46,8 +46,13 @@ async function dbConnect() {
 
 // User Schema
 const UserSchema = new mongoose.Schema({
-    walletAddress: { type: String, required: true, unique: true, index: true },
-    credits: { type: Number, default: 2 },
+    walletAddress: { type: String, unique: true, index: true, sparse: true }, // Made sparse for email-only users
+    email: { type: String, unique: true, index: true, sparse: true }, // New: Email auth
+    passwordHash: { type: String, select: false }, // New: Password auth (hidden by default)
+    firstName: { type: String },
+    lastName: { type: String },
+    onboardingCompleted: { type: Boolean, default: false },
+    credits: { type: Number, default: 20 }, // Updated default to 20
     plan: { type: String, default: 'starter' }, // 'starter', 'pro', 'enterprise'
     processedPayments: { type: [String], default: [] }, // Track Stripe Payment Intent IDs
     transactions: {

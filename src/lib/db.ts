@@ -171,7 +171,12 @@ export async function updateRecord(id: string, walletAddress: string, data: Part
 // --- USERS ---
 
 export interface UserRecord {
-    walletAddress: string;
+    _id?: string;
+    walletAddress?: string;
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    password?: string; // Hashed password
     credits: number;
     plan: string;
     transactions?: {
@@ -182,22 +187,37 @@ export interface UserRecord {
         metadata?: any;
     }[];
     processedPayments?: string[];
+    onboardingCompleted?: boolean;
 }
 
-export async function getUser(walletAddress: string): Promise<UserRecord> {
+export async function getUser(identifier: string): Promise<UserRecord | null> {
     const conn = await dbConnect();
+    const isEmail = identifier.includes('@');
+    const query = isEmail ? { email: identifier } : { walletAddress: identifier.toLowerCase() };
+
     if (conn) {
         try {
-            let user = await User.findOne({ walletAddress: walletAddress.toLowerCase() });
-            if (!user) {
-                user = await User.create({ walletAddress: walletAddress.toLowerCase() });
+            // Need to select password explicitly if we want to verify it
+            // Mongoose: +password to select excluded field
+            let user = await User.findOne(query).select('+password');
+            // If fetching by wallet and not found, create (legacy behavior for credits)
+            if (!user && !isEmail) {
+                user = await User.create({ walletAddress: identifier.toLowerCase() });
             }
+            if (!user) return null;
+
             return {
+                _id: user._id.toString(),
                 walletAddress: user.walletAddress,
+                email: user.email,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                password: user.password,
                 credits: user.credits,
                 plan: user.plan,
                 transactions: user.transactions || [],
-                processedPayments: user.processedPayments || []
+                processedPayments: user.processedPayments || [],
+                onboardingCompleted: user.onboardingCompleted
             };
         } catch (e) {
             console.error("Mongo User fetch failed", e);
@@ -206,13 +226,82 @@ export async function getUser(walletAddress: string): Promise<UserRecord> {
 
     // FS Fallback
     const users = await readJson(USERS_FILE);
-    let user = users.find((u: any) => u.walletAddress.toLowerCase() === walletAddress.toLowerCase());
-    if (!user) {
-        user = { walletAddress: walletAddress.toLowerCase(), credits: 2, plan: 'starter', transactions: [] };
+    let user = users.find((u: any) =>
+        (isEmail && u.email === identifier) ||
+        (!isEmail && u.walletAddress?.toLowerCase() === identifier.toLowerCase())
+    );
+
+    if (!user && !isEmail) {
+        user = { walletAddress: identifier.toLowerCase(), credits: 2, plan: 'starter', transactions: [] };
         users.push(user);
         await writeJson(USERS_FILE, users);
     }
-    return user;
+    return user || null;
+}
+
+export async function updateUser(identifier: string, data: Partial<UserRecord>): Promise<UserRecord | null> {
+    const conn = await dbConnect();
+    const isEmail = identifier.includes('@');
+    // If identifier is ID (mongo ID), handle that?
+    // For now, assume email or wallet. 
+    // Actually update-profile logic passes ID sometimes? 
+    // Let's stick to email/wallet for now as "identifier".
+
+    // BUT wait, `update-profile` tries to update by `user._id` if session exists.
+    // Let's allow identifier to be ID too if it looks like one?
+    const isMongoId = identifier.length === 24 && /^[0-9a-fA-F]+$/.test(identifier);
+
+    const query = isMongoId ? { _id: identifier } : (isEmail ? { email: identifier } : { walletAddress: identifier.toLowerCase() });
+
+    if (conn) {
+        try {
+            const user = await User.findOne(query);
+            if (!user) return null;
+
+            if (data.firstName !== undefined) user.firstName = data.firstName;
+            if (data.lastName !== undefined) user.lastName = data.lastName;
+            if (data.email !== undefined) user.email = data.email;
+            if (data.password !== undefined) user.password = data.password;
+            if (data.walletAddress !== undefined) user.walletAddress = data.walletAddress.toLowerCase();
+            if (data.onboardingCompleted !== undefined) user.onboardingCompleted = data.onboardingCompleted;
+
+            // Merge logic support not here, doing basic field updates.
+
+            await user.save();
+            return {
+                _id: user._id.toString(),
+                email: user.email,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                credits: user.credits,
+                walletAddress: user.walletAddress,
+                onboardingCompleted: user.onboardingCompleted,
+                plan: user.plan
+            } as UserRecord;
+
+        } catch (e) { console.error("Mongo User update failed", e); }
+    }
+
+    // FS Fallback
+    const users = await readJson(USERS_FILE);
+    const idx = users.findIndex((u: any) =>
+        (isMongoId && u._id === identifier) ||
+        (!isMongoId && isEmail && u.email === identifier) ||
+        (!isMongoId && !isEmail && u.walletAddress?.toLowerCase() === identifier.toLowerCase())
+    );
+
+    if (idx >= 0) {
+        if (data.firstName !== undefined) users[idx].firstName = data.firstName;
+        if (data.lastName !== undefined) users[idx].lastName = data.lastName;
+        if (data.email !== undefined) users[idx].email = data.email;
+        if (data.password !== undefined) users[idx].password = data.password;
+        if (data.walletAddress !== undefined) users[idx].walletAddress = data.walletAddress.toLowerCase();
+        if (data.onboardingCompleted !== undefined) users[idx].onboardingCompleted = data.onboardingCompleted;
+
+        await writeJson(USERS_FILE, users);
+        return users[idx];
+    }
+    return null;
 }
 
 export async function updateUserCredits(walletAddress: string, amount: number, plan?: string, paymentId?: string): Promise<UserRecord> {
@@ -273,7 +362,7 @@ export async function updateUserCredits(walletAddress: string, amount: number, p
 
     // FS Fallback (Minimal implementation for FS)
     const users = await readJson(USERS_FILE);
-    const idx = users.findIndex((u: any) => u.walletAddress.toLowerCase() === walletAddress.toLowerCase());
+    const idx = users.findIndex((u: any) => u.walletAddress?.toLowerCase() === walletAddress.toLowerCase());
 
     let user;
     if (idx >= 0) {
@@ -449,6 +538,37 @@ function mapDocToRecord(doc: any): DARRecord {
         payment: doc.payment,
         createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString()
     } as DARRecord;
+}
+
+export async function deleteUser(identifier: string): Promise<boolean> {
+    const conn = await dbConnect();
+    const isEmail = identifier.includes('@');
+    const isMongoId = identifier.length === 24 && /^[0-9a-fA-F]+$/.test(identifier);
+    const query = isMongoId ? { _id: identifier } : (isEmail ? { email: identifier } : { walletAddress: identifier.toLowerCase() });
+
+    if (conn) {
+        try {
+            await User.findOneAndDelete(query);
+            return true;
+        } catch (e) {
+            console.error("Mongo delete failed", e);
+        }
+    }
+
+    // FS Fallback
+    const users = await readJson(USERS_FILE);
+    const idx = users.findIndex((u: any) =>
+        (isMongoId && u._id === identifier) ||
+        (!isMongoId && isEmail && u.email === identifier) ||
+        (!isMongoId && !isEmail && u.walletAddress?.toLowerCase() === identifier.toLowerCase())
+    );
+
+    if (idx >= 0) {
+        users.splice(idx, 1);
+        await writeJson(USERS_FILE, users);
+        return true;
+    }
+    return false;
 }
 
 export async function clearRecords(): Promise<void> {

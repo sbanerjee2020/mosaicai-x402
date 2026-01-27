@@ -6,6 +6,7 @@ import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements, ExpressCheckoutElement, LinkAuthenticationElement } from "@stripe/react-stripe-js";
 import { useTheme } from "next-themes";
 import { useWallet } from "@/context/WalletContext";
+import AuthModal from "./auth/AuthModal"; // New import
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "");
 
@@ -15,6 +16,7 @@ interface PaymentModalProps {
   price: string;
   creditsToBuy?: number;
   taskId?: string; // Optional taskId for direct payment flow
+  mode?: 'task' | 'recharge';
 }
 
 // Environment Variables
@@ -116,9 +118,9 @@ export default function PaymentModal({
   price,
   creditsToBuy = 0,
   taskId,
-  mode = 'task' // 'task' | 'recharge'
-}: PaymentModalProps & { mode?: 'task' | 'recharge' }) {
-  const { address: wallet, chainId, refreshCredits, refreshBalance, credits } = useWallet();
+  mode = 'task' 
+}: PaymentModalProps) {
+  const { address: wallet, chainId, refreshCredits, refreshBalance, credits, isAuthenticated, user } = useWallet();
   const { resolvedTheme } = useTheme();
   const [status, setStatus] = useState<"negotiating" | "paying" | "verified" | "delivering">("negotiating");
   const [balance, setBalance] = useState("0.00");
@@ -126,12 +128,20 @@ export default function PaymentModal({
   const [error, setError] = useState<string | null>(null);
   const [tokenSymbol, setTokenSymbol] = useState("CRE");
   
-  const [paymentMethod, setPaymentMethod] = useState<"ETH" | "TOKEN" | "CARD">("ETH");
+  // Default to CARD if no wallet, otherwise ETH
+  const [paymentMethod, setPaymentMethod] = useState<"ETH" | "TOKEN" | "CARD">(!wallet ? "CARD" : "ETH");
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+
+  // New: Auth Modal handling within payment if user is totally guest?
+  const [showAuth, setShowAuth] = useState(false);
 
   useEffect(() => {
     if (wallet) {
          fetchData(new BrowserProvider(window.ethereum as any), wallet);
+    }
+    // Update default payment method if wallet state changes
+    if (!wallet && paymentMethod !== 'CARD') {
+        setPaymentMethod('CARD');
     }
   }, [wallet]);
   
@@ -145,10 +155,12 @@ export default function PaymentModal({
                 amount: price, 
                 currency: "usd",
                 metadata: {
-                    walletAddress: wallet,
+                    walletAddress: wallet || user?.walletAddress || "email_user", // Fallback for email users
+                    userId: user?.id,
+                    email: user?.email,
                     creditsToBuy: creditsToBuy.toString(),
                     taskId: taskId || "",
-                    paymentMode: mode // 'task' or 'recharge'
+                    paymentMode: mode 
                 }
             }),
         })
@@ -159,7 +171,7 @@ export default function PaymentModal({
         })
         .catch(err => console.error("Stripe API Error", err));
     }
-  }, [paymentMethod, price, clientSecret, mode, status]); // Added status dependency
+  }, [paymentMethod, price, clientSecret, mode, status, wallet, user]); 
 
   const fetchData = async (provider: BrowserProvider, address: string) => {
       try {
@@ -168,7 +180,6 @@ export default function PaymentModal({
 
         if (CRE_TOKEN) {
             const contract = new Contract(CRE_TOKEN, ERC20_ABI, provider);
-            setTokenSymbol(await contract.symbol());
             setTokenBalance(ethers.formatUnits(await contract.balanceOf(address), 18));
         }
       } catch (e) {}
@@ -179,23 +190,30 @@ export default function PaymentModal({
       setClientSecret(null);
       
       // Top-up Credits if requested
-      if (wallet && creditsToBuy > 0) {
-          console.log(`[PAYMENT] Crediting ${creditsToBuy} to ${wallet} (Payment: ${txId})`);
+      if (creditsToBuy > 0) {
+          // Identify user: Wallet OR User ID
+          const identifier = wallet || user?.email || "guest"; // FIXME: Guest logic needs robust handling
+          
+          // If we are logged in, the `user/credits` API will handle it via cookie too, 
+          // but let's pass params to be safe.
+          
+          console.log(`[PAYMENT] Crediting ${creditsToBuy} to ${identifier} (Payment: ${txId})`);
+          
           const res = await fetch("/api/user/credits", {
               method: "POST",
               body: JSON.stringify({ 
-                  walletAddress: wallet, 
+                  walletAddress: wallet, // Can be null
+                  email: user?.email,
                   amount: creditsToBuy,
                   plan: 'recharge',
                   paymentId: txId
               })
           });
           const data = await res.json();
-          await refreshCredits(data.credits); // Update UI immediately with confirmed value
-          await refreshBalance(); // Update ETH balance too
+          await refreshCredits(data.credits); 
+          if(wallet) await refreshBalance(); 
       }
 
-      // Restore animation for UX: 0.5s verified -> 0.5s delivering -> close
       setTimeout(() => {
            setStatus("delivering");
            setTimeout(() => onSuccess(txId), 500);
@@ -204,37 +222,29 @@ export default function PaymentModal({
 
   const getFriendlyErrorMessage = (err: any): string => {
       // Ethers v6 specific error codes
-      if (err.code === "ACTION_REJECTED" || err.code === 4001) {
-             return "Transaction was cancelled.";
-      }
+      if (err.code === "ACTION_REJECTED" || err.code === 4001) return "Transaction was cancelled.";
       
       // Deep nested MetaMask provider errors
-      if (err.info?.error?.code === 4001) {
-          return "Transaction was cancelled.";
-      }
+      if (err.info?.error?.code === 4001) return "Transaction was cancelled.";
 
       const msg = err?.message || JSON.stringify(err);
       
-      if (msg.includes("user rejected") || msg.includes("User rejected")) {
-          return "Transaction was cancelled.";
-      }
-      if (msg.includes("insufficient funds") || msg.includes("exceeds balance")) {
-          return "Insufficient ETH for transaction + gas.";
-      }
-      if (msg.includes("User denied transaction")) {
-          return "Transaction cancelled by user.";
-      }
-      if (msg.includes("Internal JSON-RPC error")) {
-          return "Wallet error. Please check your network or balance.";
-      }
-      if (msg.includes("nonce too low")) {
-          return "Network busy. Please reset your wallet transaction history.";
-      }
+      if (msg.includes("user rejected") || msg.includes("User rejected")) return "Transaction was cancelled.";
+      if (msg.includes("insufficient funds") || msg.includes("exceeds balance")) return "Insufficient ETH for transaction + gas.";
+      if (msg.includes("User denied transaction")) return "Transaction cancelled by user.";
+      if (msg.includes("Internal JSON-RPC error")) return "Wallet error. Please check your network or balance.";
+      if (msg.includes("nonce too low")) return "Network busy. Please reset your wallet transaction history.";
       return "Payment failed. Please try again.";
   };
 
   const handlePayCrypto = async () => {
-    if (!wallet || !MERCHANT_WALLET) { setError("Config Error"); return; }
+    if (!wallet) {
+         // Should show Connect Wallet
+         setShowAuth(true);
+         return;
+    }
+    
+    if (!MERCHANT_WALLET) { setError("Config Error"); return; }
     
     // Check if current chain is supported
     if (!chainId || !SUPPORTED_CHAIN_IDS.includes(chainId)) { 
@@ -265,7 +275,7 @@ export default function PaymentModal({
         setStatus("verified");
         
         // Top-up Credits if requested
-        if (wallet && creditsToBuy > 0) {
+        if (creditsToBuy > 0) {
              console.log(`[PAYMENT] Crypto Success. Crediting ${creditsToBuy}...`);
              const res = await fetch("/api/user/credits", {
                  method: "POST",
@@ -291,11 +301,8 @@ export default function PaymentModal({
         const friendlyMsg = getFriendlyErrorMessage(err);
         
         // If simply cancelled, allow it to show in UI but don't spam console
-        if (friendlyMsg.includes("cancelled")) {
-            console.log("[PAYMENT] Transaction cancelled by user.");
-        } else {
-            console.error("Crypto Payment Error:", err);
-        }
+        if (friendlyMsg.includes("cancelled")) console.log("[PAYMENT] Transaction cancelled.");
+        else console.error("Crypto Payment Error:", err);
 
         setError(friendlyMsg);
         setStatus("negotiating");
@@ -305,7 +312,7 @@ export default function PaymentModal({
   const visualStatus = status === "negotiating" ? "negotiating" : (status as any);
   // Scale back credits to USD (price/100) then to ETH (0.0003)
   const ethCost = ((parseFloat(price) || 0) / 100 * 0.0003).toFixed(6);
-  const isWrongNetwork = !!(chainId && !SUPPORTED_CHAIN_IDS.includes(chainId));
+  const isWrongNetwork = !!(wallet && chainId && !SUPPORTED_CHAIN_IDS.includes(chainId));
 
   const ErrorDialog = ({ message, onClose }: { message: string, onClose: () => void }) => (
       <div className="absolute inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-[2px] animate-in fade-in duration-200 rounded-2xl">
@@ -334,13 +341,14 @@ export default function PaymentModal({
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 md:p-8 rounded-2xl max-w-lg w-full shadow-2xl shadow-blue-500/10 max-h-[90vh] overflow-y-auto relative">
         
         {error && <ErrorDialog message={error} onClose={() => setError(null)} />}
+        {showAuth && <AuthModal isOpen={showAuth} onClose={() => setShowAuth(false)} defaultTab="wallet" />}
 
         <div className="flex justify-between items-start mb-6 text-zinc-900 dark:text-white">
             <div>
                 <h2 className="text-2xl font-bold">{mode === 'recharge' ? 'Top Up Wallet' : 'Secure Payment'}</h2>
                 {mode === 'recharge' && (
                     <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                        Load credits using Crypto or Card.
+                        Load credits using {wallet ? "Crypto or " : ""} Card.
                     </p>
                 )}
             </div>
@@ -401,6 +409,8 @@ export default function PaymentModal({
         
         {/* Method Selector */}
         <div className="flex gap-2 mb-6 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg border border-zinc-200 dark:border-zinc-700">
+            {/* Logic: If NOT wallet connected, show Crypto option but maybe label it "Connect Wallet"? 
+                Or allow selecting it to prompt connect? Yes. */}
             <button 
                 onClick={() => setPaymentMethod("ETH")}
                 className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${paymentMethod === "ETH" ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm" : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"}`}
@@ -411,7 +421,7 @@ export default function PaymentModal({
                 onClick={() => setPaymentMethod("CARD")}
                 className={`flex-1 py-2 text-xs font-bold rounded-md transition-all ${paymentMethod === "CARD" ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm" : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"}`}
             >
-                Card / Wallet
+                Card
             </button>
         </div>
 
@@ -444,10 +454,10 @@ export default function PaymentModal({
                  )}
                 <button
                     onClick={handlePayCrypto}
-                    disabled={status !== "negotiating" || isWrongNetwork}
+                    disabled={status !== "negotiating" || (isWrongNetwork && !!wallet)}
                     className="w-full px-4 py-4 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-black hover:opacity-90 transition-opacity font-bold shadow-lg disabled:opacity-50"
                 >
-                    {status === "paying" ? "Confirm in Wallet..." : `Pay with Wallet`}
+                    {!wallet ? "Connect Wallet to Pay" : (status === "paying" ? "Confirm in Wallet..." : `Pay with Wallet`)}
                 </button>
                  {wallet && (
                     <div className="text-center text-[10px] text-zinc-500 dark:text-zinc-600 font-mono">
