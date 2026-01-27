@@ -1,5 +1,54 @@
+export interface SiteConfigItem {
+    section: string; // e.g., 'HeroSection', 'FinancialHighlights'
+    priority: number; // Order
+    visible: boolean;
+    title?: string;
+    subtitle?: string;
+}
+
+export interface SiteAsset {
+    order: number;
+    url: string;
+    caption?: string;
+}
+
+export interface SponsorOverview {
+    title: string;
+    description: string;
+    team: { name: string; role: string; bio: string; image?: string }[];
+}
+
+export interface FinancialHighlights {
+    metrics: { label: string; value: string; subtext?: string }[];
+    summary: string;
+}
+
+// ... existing interfaces ...
+
+export interface LocationAdvantage {
+    title: string;
+    description: string;
+    points: string[];
+    mapUrl?: string;
+}
+
+export interface NeighborhoodStats {
+    walkScore?: number;
+    transitScore?: number;
+    medianIncome?: string;
+    populationGrowth?: string;
+}
+
+export interface VideoSection {
+    title: string;
+    description?: string;
+    videoUrl: string; // YouTube/Vimeo/MP4
+    thumbnailUrl?: string;
+}
+
 export interface PropertyData {
     address: string | null;
+    addressSingle?: string;
     price: number | null;
     currency: string | null;
     description: string | null;
@@ -14,6 +63,22 @@ export interface PropertyData {
     investmentHighlights: string[]; // New Schema
     propertyFacts: Record<string, string>; // New Schema (Key-Value)
     originalFiles?: string[]; // Files uploaded for this task
+
+    // Dynamic Microsite Fields
+    config?: SiteConfigItem[];
+    assets?: SiteAsset[];
+    theme?: 'modern' | 'classic' | 'minimal';
+    primaryColor?: string;
+    herosection?: { title: string; subtitle: string; bgImage?: string };
+    sponsoroverview?: SponsorOverview;
+    financialhighlights?: FinancialHighlights;
+    locationadvantage?: LocationAdvantage;
+    assetoverview?: { description: string; highlights: string[] };
+    videoSection?: VideoSection;
+    neighborhoodStats?: NeighborhoodStats;
+    enrichedAt?: string;
+
+    aiSummary?: string;
 }
 
 export interface LeaseClause {

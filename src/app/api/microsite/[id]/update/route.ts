@@ -14,13 +14,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     try {
         const body = await req.json();
-        const { leaseData } = body;
+        const { leaseData, data } = body;
 
-        if (!leaseData) {
-            return NextResponse.json({ error: "No lease data provided" }, { status: 400 });
+        if (!leaseData && !data) {
+            return NextResponse.json({ error: "No update data provided" }, { status: 400 });
         }
 
-        const success = await updateRecord(id, walletAddress, { leaseData });
+        const success = await updateRecord(id, walletAddress, { leaseData, data });
 
         if (!success) {
             return NextResponse.json({ error: "Failed to update record (not found or unauthorized)" }, { status: 404 });

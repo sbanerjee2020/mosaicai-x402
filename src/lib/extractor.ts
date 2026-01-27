@@ -31,14 +31,15 @@ function getMimeTypeFromExt(name: string): string {
 function parseOfficeWrapper(buffer: Buffer): Promise<string> {
     return new Promise((resolve, reject) => {
         try {
+            const parser: any = officeParser;
             // Check if parseOfficeAsync exists (modern version)
-            if (typeof officeParser.parseOfficeAsync === 'function') {
-                officeParser.parseOfficeAsync(buffer)
+            if (typeof parser.parseOfficeAsync === 'function') {
+                parser.parseOfficeAsync(buffer)
                     .then(resolve)
                     .catch(reject);
             } else {
                 // Fallback to callback style
-                officeParser.parseOffice(buffer, (arg1: any, arg2: any) => {
+                parser.parseOffice(buffer, (arg1: any, arg2: any) => {
                     // Robust check for (data, err) vs (err, data) signatures
                     const possibleErr = (arg1 instanceof Error) ? arg1 : (arg2 instanceof Error ? arg2 : null);
                     const possibleData = (typeof arg1 === 'string') ? arg1 : (typeof arg2 === 'string' ? arg2 : "");
@@ -55,9 +56,16 @@ function parseOfficeWrapper(buffer: Buffer): Promise<string> {
 
 async function prepareGeminiParts(files: FileData[]) {
     return Promise.all(files.map(async (file) => {
+        if (!file.buffer || file.buffer.length === 0) {
+            console.warn(`[Extractor] Skipping empty file: ${file.name}`);
+            return {
+                text: `[Skipped Empty File: ${file.name}]`
+            };
+        }
+
         const mimeType = file.type || getMimeTypeFromExt(file.name);
 
-        console.log(`[Extractor] Processing ${file.name} (${mimeType})`);
+        console.log(`[Extractor] Processing ${file.name} (${mimeType}) - Size: ${file.buffer.length} bytes`);
 
         if (mimeType.startsWith("image/") || mimeType === "application/pdf") {
             return {
@@ -103,6 +111,33 @@ async function prepareGeminiParts(files: FileData[]) {
     }));
 }
 
+// Helper to handle bad PDFs (400 Bad Request)
+async function safeGenerateContent(model: any, prompt: string, parts: any[]) {
+    try {
+        const result = await model.generateContent([prompt, ...parts]);
+        return result;
+    } catch (error: any) {
+        // Check for specific "The document has no pages" or generic 400
+        const isBadRequest = error.message?.includes("400") || error.status === 400 || error.message?.includes("no pages");
+
+        if (isBadRequest) {
+            console.warn("[Gemini] 400/Bad Request detected (corrupted/empty PDF). Retrying by excluding PDF binaries...", error.message);
+
+            // Filter out PDF inlineData, keep images and text
+            const safeParts = parts.map(p => {
+                if (p.inlineData && p.inlineData.mimeType === 'application/pdf') {
+                    return { text: "\n[System Note: A PDF document was skipped due to file corruption or encryption. Please rely on the Excel/Word/Text/Image data provided.]\n" };
+                }
+                return p;
+            });
+
+            // Retry with safe parts
+            return await model.generateContent([prompt, ...safeParts]);
+        }
+        throw error;
+    }
+}
+
 export async function extractDataFromDocument(files: FileData[], agentType: AgentType = 'property'): Promise<DARRecord> {
     if (agentType === 'lease') {
         return extractLeaseData(files);
@@ -114,20 +149,22 @@ export async function extractDataFromDocument(files: FileData[], agentType: Agen
 }
 
 async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
-    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" }); // Use 1.5 Flash for huge context
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash-exp" }); // Latest Flash model
     console.log(`[PropertyExtractor] Extracting from ${files.length} files...`);
-    const prompt = `
-    You are an expert real estate analyst. 
-    Analyze the provided property document(s) (PDFs, Images, Excel, Word, Text) and extract the following structured data.
-    
-    1. Basic Details: Address, Price (numeric), Currency, Bedrooms, Bathrooms, Sqft.
-    2. Description: A compelling marketing summary.
-    3. Features: A list of key amenities and features.
-    4. Investment Highlights: Extract specific "Investment Highlights" or "Key Selling Points".
-    5. Property Facts: Extract key-value pairs of technical data (e.g., "Zoning", "Year Built", "Parking").
-    6. Agent: Name and Contact info.
 
-    Return ONLY raw JSON matching this schema:
+    // Explicitly ask for dynamic modules
+    const prompt = `
+    You are an expert real estate analyst building a "Microsite" for a property.
+    Analyze the provided property document(s) (PDFs, Images, Excel, Word, Text) and extract structured data for specific website sections.
+    
+    1. **Basic Details**: Address, Price, Currency, Sqft, etc.
+    2. **Hero Section**: A catchy Title and Subtitle.
+    3. **Sponsor Overview**: Information about the developer or investment team (if found).
+    4. **Financial Highlights**: Key investment metrics (IRR, Equity Multiple, Cash-on-Cash, NOI) if available.
+    5. **Location Advantage**: Why is this location good? (Points of interest, accessibility).
+    6. **Asset Overview**: Detailed description and general highlights.
+
+    Return ONLY raw JSON matching this precise schema:
     {
       "address": string | null,
       "price": number | null,
@@ -138,21 +175,37 @@ async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
       "sqft": number | null,
       "agentName": string | null,
       "agentContact": string | null,
-      "features": string[],
-      "investmentHighlights": string[],
+      "herosection": { "title": string, "subtitle": string },
+      "sponsoroverview": { "title": "Sponsor Overview", "description": string, "team": [{ "name": string, "role": string, "bio": string }] },
+      "financialhighlights": { "metrics": [{ "label": string, "value": string, "subtext": string }], "summary": string },
+      "locationadvantage": { "title": "Location Overview", "description": string, "points": string[] },
+      "assetoverview": { "description": string, "highlights": string[] },
       "propertyFacts": { "Key": "Value" }
     }
     `;
 
     try {
         const parts = await prepareGeminiParts(files);
-        const result = await model.generateContent([prompt, ...parts]);
+        // Use Safe Generator
+        const result = await safeGenerateContent(model, prompt, parts);
         const response = await result.response;
         let text = response.text();
 
         // Clean JSON markdown
         text = text.replace(/```json/g, "").replace(/```/g, "").trim();
-        const data: Partial<PropertyData> = JSON.parse(text);
+        const data: any = JSON.parse(text);
+
+        // Default Config for Dynamic Site
+        const defaultConfig = [
+            { section: "HeroSection", priority: 1, visible: true, title: "Home" },
+            { section: "AssetOverview", priority: 2, visible: true, title: "Overview" },
+            { section: "PropertyGallery", priority: 3, visible: true, title: "Gallery" },
+            { section: "FinancialHighlights", priority: 4, visible: true, title: "Financials" },
+            { section: "LocationAdvantage", priority: 5, visible: true, title: "Location" },
+            { section: "SponsorOverview", priority: 6, visible: true, title: "Team" },
+            { section: "DocumentsSection", priority: 7, visible: true, title: "Documents" }, // Placeholder for docs
+            { section: "Contact", priority: 10, visible: true, title: "Contact" }
+        ];
 
         return {
             id: crypto.randomUUID(),
@@ -169,9 +222,18 @@ async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
                 images: [],
                 agentName: data.agentName || null,
                 agentContact: data.agentContact || null,
-                features: data.features || [],
-                investmentHighlights: data.investmentHighlights || [],
+
+                // Dynamic Modules
+                config: defaultConfig,
+                features: data.assetoverview?.highlights || [], // Map highlights to legacy features
+                investmentHighlights: [],
                 propertyFacts: data.propertyFacts || {},
+
+                herosection: data.herosection,
+                sponsoroverview: data.sponsoroverview,
+                financialhighlights: data.financialhighlights,
+                locationadvantage: data.locationadvantage,
+                assetoverview: data.assetoverview
             },
             rawText: text,
             createdAt: new Date().toISOString(),
@@ -183,7 +245,7 @@ async function extractPropertyData(files: FileData[]): Promise<DARRecord> {
 }
 
 async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
-    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash-exp" }); // Latest Flash model
     console.log(`[LeaseExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert legal lease analyst.
@@ -211,10 +273,9 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
     `;
 
     try {
-        // Reuse new unified processing - removed pre-filtering!
         const parts = await prepareGeminiParts(files);
 
-        const result = await model.generateContent([prompt, ...parts]);
+        const result = await safeGenerateContent(model, prompt, parts);
         const response = await result.response;
         let text = response.text();
 
@@ -266,7 +327,7 @@ async function extractLeaseData(files: FileData[]): Promise<DARRecord> {
 }
 
 async function extractPodcastData(files: FileData[]): Promise<DARRecord> {
-    const model = getGenAI().getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash-exp" }); // Latest Flash model
     console.log(`[PodcastExtractor] Extracting from ${files.length} files...`);
     const prompt = `
     You are an expert real estate podcast producer and scriptwriter.
@@ -291,7 +352,7 @@ async function extractPodcastData(files: FileData[]): Promise<DARRecord> {
 
     try {
         const parts = await prepareGeminiParts(files);
-        const result = await model.generateContent([prompt, ...parts]);
+        const result = await safeGenerateContent(model, prompt, parts);
         const response = await result.response;
         let text = response.text();
 
