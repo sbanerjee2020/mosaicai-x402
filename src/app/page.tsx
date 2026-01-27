@@ -34,7 +34,8 @@ export default function Home() {
         <main className="dark min-h-screen relative overflow-x-hidden selection:bg-blue-500/30">
             {/* Background System - Authoritative Layering */}
             <div className="bg-layer-1" />
-            <div className="bg-layer-2" />
+            <div className="bg-overlay" />
+            <div className="hero-content-shield" />
 
             <Header />
 
@@ -56,37 +57,55 @@ export default function Home() {
                         <motion.p
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-                            className="font-geistmono text-[18px] leading-[1.6] text-zinc-400 max-w-[740px] mb-10 text-center"
+                            transition={{
+                                duration: 0.8,
+                                ease: [0.16, 1, 0.3, 1],
+                                delay: 0.1,
+                            }}
+                            className="font-geistmono text-[18px] leading-[1.65] text-white/85 max-w-[760px] mb-10 text-center"
                         >
-                            MosaicAI enables secure, multi-tenant AI agents to analyze, create, and transact — with built-in micro-payments that ensure transparent, accountable execution at every step.
+                            MosaicAI enables secure, multi-tenant AI agents to analyze, create, and
+                            transact — with built-in micro-payments that ensure transparent,
+                            accountable execution at every step.
                         </motion.p>
 
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-                            className="flex flex-col items-center gap-6"
+                            transition={{
+                                duration: 0.8,
+                                ease: [0.16, 1, 0.3, 1],
+                                delay: 0.2,
+                            }}
+                            className="flex flex-col items-center gap-5"
                         >
                             {/* Action Buttons */}
                             <div className="flex flex-col sm:flex-row items-center gap-4">
                                 <button
-                                    onClick={() => openAuth('wallet')}
-                                    className="h-14 px-8 bg-[#2F6FDB] hover:bg-[#2558B0] text-white font-bold text-base rounded-[12px] transition-all shadow-[0_4px_20px_rgba(47,111,219,0.3)] active:scale-[0.98] w-full sm:w-auto"
+                                    onClick={() => openAuth("wallet")}
+                                    className="h-14 px-8 bg-[#2F6FDB] hover:bg-[#2558B0] text-white font-semibold text-base rounded-[12px] transition-all shadow-[0_6px_28px_rgba(47,111,219,0.35)] active:scale-[0.98] w-full sm:w-auto"
                                 >
                                     Connect Wallet
                                 </button>
+
                                 <button
-                                    onClick={() => openAuth('signin')}
-                                    className="h-14 px-8 bg-white hover:bg-zinc-100 text-black font-bold text-base rounded-[12px] transition-all shadow-lg active:scale-[0.98] w-full sm:w-auto"
+                                    onClick={() => openAuth("signin")}
+                                    className="h-14 px-8 bg-white text-black font-semibold text-base rounded-[12px] transition-all shadow-lg active:scale-[0.98] w-full sm:w-auto hover:bg-white hover:text-black"
                                 >
                                     Continue without Wallet
                                 </button>
                             </div>
 
-                            {/* Helper Text */}
-                            <p className="text-zinc-500 text-xs text-center max-w-[400px] leading-relaxed">
-                                New here? Click "Connect Wallet" to approve MetaMask — or start without a wallet and add one later. <button onClick={() => setShowFAQ(true)} className="text-[#2F6FDB] hover:underline underline-offset-2 decoration-1">New to wallets?</button>
+                            {/* Single-line Helper Text */}
+                            <p className="text-white/70 text-sm text-center leading-snug">
+                                New here? Connect with MetaMask or continue without a wallet and add one
+                                later.{" "}
+                                <button
+                                    onClick={() => setShowFAQ(true)}
+                                    className="text-[#2F6FDB] hover:underline underline-offset-2 decoration-1"
+                                >
+                                    New to wallets?
+                                </button>
                             </p>
                         </motion.div>
                     </div>
@@ -97,10 +116,10 @@ export default function Home() {
                     </div>
                 </section>
             </div>
-            
-            <AuthModal 
-                isOpen={showAuth} 
-                onClose={() => setShowAuth(false)} 
+
+            <AuthModal
+                isOpen={showAuth}
+                onClose={() => setShowAuth(false)}
                 defaultTab={authTab}
             />
 

@@ -47,23 +47,33 @@
     --background: var(--bg-main);
 }
 
-/* Layer 1: Background Image (5K Crisp) */
+/* Layer 1: Background Image (Visible but controlled) */
 .bg-layer-1 {
     position: fixed;
     inset: 0;
-    z-index: -2;
-    background-image: url('/hero-bg.png');
+    z-index: -3;
+
+    background-image: url('/Background.png');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
+
+    /* Slight lift so image isn’t crushed */
+    opacity: 0.55;
 }
 
-/* Layer 2: Contrast Control Overlay */
-.bg-layer-2 {
+/* Layer 2: Readability Overlay (DO NOT REMOVE) */
+.bg-overlay {
     position: fixed;
     inset: 0;
-    z-index: -1;
-    background: var(--bg-gradient);
+    z-index: -2;
+
+    background:
+        radial-gradient(circle at center top,
+            rgba(11, 15, 20, 0.35) 0%,
+            rgba(11, 15, 20, 0.55) 40%,
+            rgba(11, 15, 20, 0.75) 70%,
+            rgba(11, 15, 20, 0.9) 100%);
 }
 
 /* Glass UI Component Specification */
@@ -76,6 +86,18 @@
     border-radius: 18px;
     transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
 }
+
+.hero-content-shield {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: radial-gradient(circle at center,
+            rgba(11, 15, 20, 0.85) 0%,
+            rgba(11, 15, 20, 0.65) 40%,
+            rgba(11, 15, 20, 0.0) 70%);
+    pointer-events: none;
+}
+
 
 .dark .glass-card {
     box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
