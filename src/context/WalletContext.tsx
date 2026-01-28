@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { BrowserProvider, Eip1193Provider } from 'ethers';
+import { useRouter } from 'next/navigation';
 
 // EIP-6963 Types
 interface EIP6963ProviderInfo {
@@ -60,6 +61,7 @@ interface WalletContextType {
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export function WalletProvider({ children }: { children: ReactNode }) {
+    const router = useRouter();
     // Wallet State
     const [address, setAddress] = useState<string | null>(null);
     const [chainId, setChainId] = useState<string | null>(null);
@@ -287,6 +289,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         // If user logs out, we should probably clear wallet address from context too to reset UI.
         setAddress(null);
         localStorage.setItem("isDisconnected", "true");
+        router.push('/');
     };
 
     const updateProfile = async (data: Partial<UserProfile>) => {
