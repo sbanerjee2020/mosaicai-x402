@@ -34,6 +34,13 @@ export async function POST() {
             // But we can read the user, see they have X credits, and subtract X-2.
 
             const user = await getUser(address);
+            if (!user) {
+                // If specific user requested but not found, maybe just ignore or return error?
+                // Since this is admin reset, better to notify? 
+                // But the original code just proceeded. 
+                // Let's just return success=true or similar to be safe, or error.
+                return NextResponse.json({ error: "User not found" }, { status: 404 });
+            }
             const current = user.credits;
             const target = 2; // Starter
             await updateUserCredits(address, target - current, 'starter');

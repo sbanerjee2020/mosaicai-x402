@@ -28,6 +28,7 @@ export interface UserProfile {
     credits: number;
     walletAddress?: string;
     onboardingCompleted: boolean;
+    hasPassword?: boolean;
 }
 
 interface WalletContextType {

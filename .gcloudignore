@@ -1,2 +1,6 @@
 #!include:.gitignore
 /node_modules/
+.next/
+.git/
+.DS_Store
+*.log

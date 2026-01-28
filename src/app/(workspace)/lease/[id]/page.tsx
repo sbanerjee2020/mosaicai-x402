@@ -143,7 +143,7 @@ export default function LeaseReportPage() {
                              </div>
                              
                              {/* View Original Button */}
-                             {analyzedData.originalFiles && analyzedData.originalFiles.length > 0 && (
+                             {((analyzedData.originalFiles && analyzedData.originalFiles.length > 0) || (record?.data?.originalFiles && record.data.originalFiles.length > 0)) && (
                                  <button
                                      onClick={() => setShowFileViewer(!showFileViewer)}
                                      className={`px-4 py-2 mr-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${showFileViewer ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white'}`}
@@ -257,7 +257,14 @@ export default function LeaseReportPage() {
             <FileViewerPanel 
                 isOpen={showFileViewer} 
                 onClose={() => setShowFileViewer(false)} 
-                files={analyzedData.originalFiles} 
+                files={
+                    Array.isArray(analyzedData.originalFiles) 
+                        ? analyzedData.originalFiles 
+                        : (typeof analyzedData.originalFiles === 'string' 
+                            ? [analyzedData.originalFiles] 
+                            : (record?.data?.originalFiles ? record.data.originalFiles : [])
+                        )
+                } 
                 title={`${analyzedData.tenantName || 'Lease'} Documents`}
             />
         </div>

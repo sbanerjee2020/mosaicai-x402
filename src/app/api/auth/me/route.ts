@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
     try {
         // 1. Check for Session Cookie
-        const sessionUser = await getCurrentUser(req);
+        // 1. Check for Session Cookie
+        const sessionUser = await getCurrentUser();
 
         if (sessionUser && (sessionUser.email || sessionUser.userId)) {
             // Fetch fresh user data from DB (or FS)
@@ -33,7 +34,8 @@ export async function GET(req: NextRequest) {
                         lastName: safeUser.lastName,
                         credits: safeUser.credits,
                         walletAddress: safeUser.walletAddress,
-                        onboardingCompleted: safeUser.onboardingCompleted
+                        onboardingCompleted: safeUser.onboardingCompleted,
+                        hasPassword: !!dbUser.password
                     },
                     authenticated: true
                 });

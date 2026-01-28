@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = 'force-dynamic';
 import { extractDataFromDocument, FileData } from "@/lib/extractor";
 import { AgentType, DARRecord } from "@/types/property";
-import { saveRecord, updateRecord } from "@/lib/db";
+import { saveRecord, updateRecord, updateUserCredits, getUser, getRecord } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 import { calculatePrice } from "@/lib/pricing";
 
 // --- Background Processor ---
@@ -14,6 +15,7 @@ export async function processInBackground(
     projectId: string | null,
     paymentToken?: string,
     ownerAddress?: string,
+    userId?: string, // Added userId
     uploadedImageUrls: string[] = [],
     price: string = "1.00",
     originalFileUrls: string[] = [] // New Argument
@@ -67,6 +69,10 @@ export async function processInBackground(
 
         if (ownerAddress) {
             darRecord.ownerAddress = ownerAddress;
+        }
+
+        if (userId) {
+            darRecord.userId = userId;
         }
 
         // Final Save - Status: complete
@@ -127,8 +133,16 @@ export async function POST(req: NextRequest) {
         const savedImageUrls: string[] = [];
         const gcsFilePaths: string[] = [];
 
-        const walletAddress = req.headers.get("x-wallet-address") || undefined;
+        let walletAddress = req.headers.get("x-wallet-address") || undefined;
         const merchantWallet = process.env.NEXT_PUBLIC_CRE_MERCHANT_ADDRESS || process.env.NEXT_PUBLIC_RECEIVER_WALLET;
+
+        // Resolve User from Session
+        const sessionUser = await getCurrentUser();
+        const userId = sessionUser?.userId as string | undefined;
+
+        if (sessionUser && !walletAddress) {
+            walletAddress = sessionUser.walletAddress as string | undefined;
+        }
 
         // Initial Price Calculation (Default)
         const contentLength = parseInt(req.headers.get("content-length") || "0", 10);
@@ -214,6 +228,7 @@ export async function POST(req: NextRequest) {
             agentType,
             projectId,
             ownerAddress: walletAddress,
+            userId: userId,
             status: 'processing',
             data: coreData, // Always populate base data for initial ref
             leaseData: agentType === 'lease' ? coreData : undefined,
@@ -228,10 +243,13 @@ export async function POST(req: NextRequest) {
             (authHeader?.startsWith("x402 pi_") && authHeader.length > 10) ||
             (authHeader === "x402 FREE_TRIAL");
 
+        // 6. Credit Check / Paid Flow
         if (!isPaid) {
+            // ALWAYS return 402 to trigger client-side Credit Confirmation Modal
+            // We do NOT deduct credits automatically here anymore.
+
             initialRecord.status = 'pending_payment';
             await saveRecord(initialRecord);
-            console.log(`[UPLOAD] 402 - Task ${initialRecord.id} saved as PENDING_PAYMENT`);
 
             return new NextResponse(JSON.stringify({
                 error: "Payment Required",
@@ -254,11 +272,12 @@ export async function POST(req: NextRequest) {
             fileDataArray,
             agentType,
             projectId,
-            authHeader || undefined,
-            walletAddress,
-            savedImageUrls,
-            price.toString(),
-            gcsFilePaths // Pass the file paths
+            authHeader || undefined, // paymentToken
+            walletAddress,           // ownerAddress
+            userId,                  // userId
+            savedImageUrls,          // uploadedImageUrls
+            price.toString(),        // price
+            gcsFilePaths             // originalFileUrls
         );
 
         return NextResponse.json({

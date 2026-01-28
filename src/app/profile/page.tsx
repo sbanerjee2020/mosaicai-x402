@@ -191,16 +191,19 @@ export default function ProfilePage() {
                                 onClick={() => setIsChangePasswordOpen(true)}
                                 className="text-zinc-900 dark:text-white text-sm font-bold underline decoration-zinc-300 underline-offset-4 hover:decoration-zinc-500"
                             >
-                                Change Password
+                                {user?.hasPassword ? "Change Password" : "Set Password"}
                             </button>
                         </section>
                     </div>
                 </div>
              </div>
 
-             {/* Change Password Modal */}
+             {/* Change/Set Password Modal */}
              {isChangePasswordOpen && (
-                <ChangePasswordModal onClose={() => setIsChangePasswordOpen(false)} />
+                <ChangePasswordModal 
+                    onClose={() => setIsChangePasswordOpen(false)} 
+                    hasPassword={user?.hasPassword}
+                />
              )}
 
              {/* Auth Modal for Wallet Connection */}
@@ -209,7 +212,7 @@ export default function ProfilePage() {
     );
 }
 
-function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+function ChangePasswordModal({ onClose, hasPassword = true }: { onClose: () => void, hasPassword?: boolean }) {
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -237,7 +240,10 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             const res = await fetch('/api/auth/change-password', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ currentPassword, newPassword }),
+                body: JSON.stringify({ 
+                    currentPassword: hasPassword ? currentPassword : undefined, 
+                    newPassword 
+                }),
             });
 
             if (!res.ok) {
@@ -260,7 +266,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
             <div className="bg-white dark:bg-zinc-900 w-full max-w-md rounded-2xl shadow-xl overflow-hidden border border-zinc-200 dark:border-zinc-800">
                 <div className="p-6 border-b border-zinc-100 dark:border-zinc-800 flex justify-between items-center">
-                    <h3 className="font-bold text-lg dark:text-white">Change Password</h3>
+                    <h3 className="font-bold text-lg dark:text-white">{hasPassword ? "Change Password" : "Set Password"}</h3>
                     <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
                         ✕
                     </button>
@@ -283,17 +289,19 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
                                 </div>
                             )}
                             
-                            <div>
-                                <label className="block text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2">Current Password</label>
-                                <input 
-                                    type="password"
-                                    value={currentPassword}
-                                    onChange={e => setCurrentPassword(e.target.value)}
-                                    className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:ring-2 focus:ring-blue-500 outline-none"
-                                    placeholder="Enter current password"
-                                    required
-                                />
-                            </div>
+                            {hasPassword && (
+                                <div>
+                                    <label className="block text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2">Current Password</label>
+                                    <input 
+                                        type="password"
+                                        value={currentPassword}
+                                        onChange={e => setCurrentPassword(e.target.value)}
+                                        className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:ring-2 focus:ring-blue-500 outline-none"
+                                        placeholder="Enter current password"
+                                        required
+                                    />
+                                </div>
+                            )}
 
                             <div>
                                 <label className="block text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2">New Password</label>
@@ -325,7 +333,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
                                 className="w-full py-3 bg-zinc-900 dark:bg-white text-white dark:text-black font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 mt-4"
                             >
                                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                                Update Password
+                                {hasPassword ? "Update Password" : "Set Password"}
                             </button>
                         </form>
                     )}

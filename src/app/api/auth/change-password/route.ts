@@ -29,20 +29,17 @@ export async function POST(req: Request) {
         }
 
         // 2. Verify Old Password
+        // 2. Verify Old Password (only if user has one)
         if (user.password) {
+            if (!currentPassword) {
+                return NextResponse.json({ error: 'Current password required' }, { status: 400 });
+            }
             const isValid = await verifyPassword(currentPassword, user.password);
             if (!isValid) {
                 return NextResponse.json({ error: 'Incorrect current password' }, { status: 400 });
             }
-        } else {
-            // If user has NO password set (e.g. wallet only initially), maybe allow setting it without old?
-            // But this route implies "Change". 
-            // If they are logged in via simple session/wallet, they might not have a password.
-            // Let's require currentPassword IF one exists. If not, allow setting.
-            // BUT, if they are logged in via "session_token", they likely used password or just signed up.
-            // If wallet user, they might not have a password. 
-            // Safety: If no password exists, allow setting new one without old one check.
         }
+        // If no password set, we allow setting it directly (Set Password flow)
 
         // 3. Hash New Password
         const hashedPassword = await hashPassword(newPassword);

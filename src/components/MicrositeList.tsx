@@ -278,6 +278,9 @@ export default function MicrositeList({ refreshTrigger, filter = "all", viewMode
         headers["x-wallet-address"] = address;
     } else if (user?.walletAddress) {
         headers["x-wallet-address"] = user.walletAddress;
+    } else if (user?.id || (user as any)?._id) {
+        // Fallback for Email Users without Wallet
+         headers["x-user-id"] = user?.id || (user as any)?._id;
     }
 
     fetch("/api/tasks", { headers })

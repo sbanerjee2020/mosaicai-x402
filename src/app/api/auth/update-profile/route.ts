@@ -116,7 +116,7 @@ export async function POST(req: Request) {
                         lastName: mergedUser.lastName,
                         credits: mergedUser.credits,
                         walletAddress: mergedUser.walletAddress,
-                        onboardingCompleted: mergedUser.onboardingCompleted
+                        hasPassword: !!mergedUser.password
                     },
                     merged: true
                 });
@@ -196,7 +196,7 @@ export async function POST(req: Request) {
                 lastName: updatedUser.lastName,
                 credits: updatedUser.credits,
                 walletAddress: updatedUser.walletAddress,
-                onboardingCompleted: updatedUser.onboardingCompleted
+                hasPassword: !!updatedUser.password
             }
         });
 

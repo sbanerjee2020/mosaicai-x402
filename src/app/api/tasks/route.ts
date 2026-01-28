@@ -9,11 +9,17 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
-    let walletAddress = req.headers.get("x-wallet-address");
+    let walletAddress = req.headers.get("x-wallet-address") || undefined;
+    const headerUserId = req.headers.get("x-user-id") || undefined;
 
     // Attempt to resolve wallet/user from session if header is missing or just to be safe
-    const sessionUser = await getCurrentUser(req);
-    const userId = sessionUser?.userId as string | undefined;
+    // Attempt to resolve wallet/user from session if header is missing or just to be safe
+    const sessionUser = await getCurrentUser();
+    let userId = sessionUser?.userId as string | undefined;
+
+    if (!userId && headerUserId) {
+        userId = headerUserId;
+    }
 
     if (sessionUser && sessionUser.userId) {
         // Use unified getUser to support both Mongo and FS

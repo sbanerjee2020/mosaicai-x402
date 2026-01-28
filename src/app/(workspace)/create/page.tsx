@@ -29,7 +29,7 @@ function ProgressOverlay({
     onClose: () => void
 }) {
     const router = useRouter();
-    const { address, credits } = useWallet();
+    const { address, credits, user } = useWallet();
     const [status, setStatus] = useState<'processing' | 'complete' | 'failed'>('processing');
     const [step, setStep] = useState(initialStep);
     const [finalUrl, setFinalUrl] = useState(resultUrl);
@@ -37,7 +37,7 @@ function ProgressOverlay({
     const agentName = type === 'marketing' ? "Marketing Agent" : type === 'podcast' ? "Podcast Agent" : "Lease Agent";
 
     useEffect(() => {
-        if (!taskId || !address) return;
+        if (!taskId) return;
         
         // Simulating steps visual only while processing
         const stepInterval = setInterval(() => {
@@ -47,7 +47,14 @@ function ProgressOverlay({
         // Real Polling
         const pollInterval = setInterval(async () => {
             try {
-                const res = await fetch("/api/tasks", { headers: { "x-wallet-address": address } });
+                const headers: Record<string, string> = {};
+                if (address) {
+                    headers["x-wallet-address"] = address;
+                } else if (user?.id || (user as any)?._id) {
+                    headers["x-user-id"] = user?.id || (user as any)?._id;
+                }
+
+                const res = await fetch("/api/tasks", { headers });
                 const data = await res.json();
                 const records = Array.isArray(data) ? data : (data.records || []);
                 const task = records.find((t: any) => t.id === taskId || t._id === taskId);
@@ -76,7 +83,7 @@ function ProgressOverlay({
             clearInterval(pollInterval);
             clearInterval(stepInterval);
         };
-    }, [taskId, address]);
+    }, [taskId, address, user]);
 
 
     const steps = type === 'marketing' 
@@ -230,7 +237,7 @@ function CreditConfirmationModal({
 }
 
 export default function CreateTaskPage() {
-    const { address, credits, refreshCredits } = useWallet();
+    const { address, credits, refreshCredits, user } = useWallet();
     const router = useRouter();
     const searchParams = useSearchParams();
     
@@ -276,8 +283,8 @@ export default function CreateTaskPage() {
                 setUploadStatus("processing");
                 setProgressTaskId(resumeTaskId);
                 
-                if (address) {
-                    console.log(`[RESUME_UX] Wallet ready. Restoring visualization for ${resumeTaskId}`);
+                if (address || user) {
+                    console.log(`[RESUME_UX] Identity ready. Restoring visualization for ${resumeTaskId}`);
                     fetch(`/api/tasks?id=${resumeTaskId}`)
                         .then(res => res.json())
                         .then(task => {
@@ -287,11 +294,11 @@ export default function CreateTaskPage() {
                             }
                         });
                 } else {
-                    setLoadingMessage("Connecting wallet to resume task...");
+                    setLoadingMessage("Connecting to resume task...");
                 }
             }
         }
-    }, [searchParams, address]);
+    }, [searchParams, address, user]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) setFiles(Array.from(e.target.files));
@@ -362,7 +369,10 @@ export default function CreateTaskPage() {
                         
                         setCurrentTaskId(data.taskId || ""); // Set ID immediately for both flows
 
-                        if (address && credits >= creditCost) {
+                        // Identify User: Address OR UserID
+                        const hasIdentity = !!(address || user?.id || (user as any)?._id);
+                        
+                        if (hasIdentity && credits >= creditCost) {
                             // Require User Confirmation
                             setConfirmCredit({ show: true, cost: creditCost });
                             setTaskCost(creditCost);
@@ -396,7 +406,10 @@ export default function CreateTaskPage() {
     };
 
     const handleConfirmSpend = async () => {
-        if (!address || !confirmCredit.show) return;
+        // Check for ANY identity
+        const identity = address || user?.id || (user as any)?._id;
+
+        if (!identity || !confirmCredit.show) return;
         
         const cost = confirmCredit.cost;
         setConfirmCredit({ show: false, cost: 0 }); // Close modal
@@ -407,7 +420,7 @@ export default function CreateTaskPage() {
             await fetch("/api/user/credits", {
                 method: "POST",
                 body: JSON.stringify({ 
-                    walletAddress: address, 
+                    walletAddress: identity, // Can be ID or Address
                     amount: -cost,
                     plan: 'usage',
                     paymentId: currentTaskId // Link transaction to Task ID for deduplication

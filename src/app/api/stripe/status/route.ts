@@ -15,6 +15,14 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: "Payment Intent ID required" }, { status: 400 });
         }
 
+        // Gracefully handle Crypto Hashes - Do not query Stripe
+        if (paymentIntentId.startsWith("0x")) {
+            return NextResponse.json({
+                status: "succeeded", // Assume success if client redirected here with a hash
+                metadata: { paymentMode: 'crypto' },
+            });
+        }
+
         const stripe = getStripe();
         const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
 

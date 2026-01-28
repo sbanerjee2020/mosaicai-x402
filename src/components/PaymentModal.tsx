@@ -155,8 +155,8 @@ export default function PaymentModal({
                 amount: price, 
                 currency: "usd",
                 metadata: {
-                    walletAddress: wallet || user?.walletAddress || "email_user", // Fallback for email users
-                    userId: user?.id,
+                    walletAddress: wallet || "email_user",
+                    userId: user?.id || (user as any)?._id, // Ensure ID is passed
                     email: user?.email,
                     creditsToBuy: creditsToBuy.toString(),
                     taskId: taskId || "",
@@ -192,17 +192,20 @@ export default function PaymentModal({
       // Top-up Credits if requested
       if (creditsToBuy > 0) {
           // Identify user: Wallet OR User ID
-          const identifier = wallet || user?.email || "guest"; // FIXME: Guest logic needs robust handling
+          // Use wallet if present, otherwise fallback to email or User ID
+          const identifier = wallet || user?.id || user?.email;
           
-          // If we are logged in, the `user/credits` API will handle it via cookie too, 
-          // but let's pass params to be safe.
+          if (!identifier) {
+              console.error("[PAYMENT] No user identifier found for credit logic!");
+              return;
+          }
           
           console.log(`[PAYMENT] Crediting ${creditsToBuy} to ${identifier} (Payment: ${txId})`);
           
           const res = await fetch("/api/user/credits", {
               method: "POST",
               body: JSON.stringify({ 
-                  walletAddress: wallet, // Can be null
+                  walletAddress: identifier, // Generic identifier passed here
                   email: user?.email,
                   amount: creditsToBuy,
                   plan: 'recharge',
@@ -274,21 +277,27 @@ export default function PaymentModal({
         console.log("Tx:", tx.hash);
         setStatus("verified");
         
-        // Top-up Credits if requested
+        // Top-up Credits if requested (Non-blocking)
         if (creditsToBuy > 0) {
-             console.log(`[PAYMENT] Crypto Success. Crediting ${creditsToBuy}...`);
-             const res = await fetch("/api/user/credits", {
-                 method: "POST",
-                 body: JSON.stringify({ 
-                     walletAddress: wallet, 
-                     amount: creditsToBuy,
-                     plan: 'recharge',
-                     paymentId: tx.hash
-                 })
-             });
-             const data = await res.json();
-             await refreshCredits(data.credits);
-             await refreshBalance();
+             console.log(`[PAYMENT] Crypto Success. Attempting to credit ${creditsToBuy}...`);
+             try {
+                 const res = await fetch("/api/user/credits", {
+                     method: "POST",
+                     body: JSON.stringify({ 
+                         walletAddress: wallet, 
+                         amount: creditsToBuy,
+                         plan: 'recharge',
+                         paymentId: tx.hash
+                     })
+                 });
+                 if (!res.ok) throw new Error(`API ${res.status}`);
+                 const data = await res.json();
+                 await refreshCredits(data.credits);
+                 await refreshBalance();
+             } catch (creditErr) {
+                 console.error("[PAYMENT] Credit update warning:", creditErr);
+                 // Do NOT fail the flow. The payment matches on chain, can be reconciled.
+             }
         }
 
         // Restore animation: 0.5s verified -> close

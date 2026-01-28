@@ -12,6 +12,10 @@ export async function GET(req: NextRequest) {
 
         const user = await getUser(walletAddress);
 
+        if (!user) {
+            return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        }
+
         return NextResponse.json({
             credits: user.credits,
             plan: user.plan,
@@ -40,6 +44,10 @@ export async function POST(req: NextRequest) {
         console.log(`Updating credits for ${walletAddress}: +${amount}${paymentId ? ` (Payment: ${paymentId})` : ""}`);
 
         const user = await updateUserCredits(walletAddress, amount, plan, paymentId);
+
+        if (!user) {
+            throw new Error(`Failed to update user credits for ${walletAddress}`);
+        }
 
         console.log(`New balance for ${walletAddress}: ${user.credits}`);
 

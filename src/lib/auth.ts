@@ -29,24 +29,25 @@ export async function verifySessionToken(token: string) {
     }
 }
 
-export async function getCurrentUser(req: Request) {
-    try {
-        const cookieHeader = req.headers.get('cookie');
-        if (!cookieHeader) return null;
+import { cookies } from 'next/headers';
 
-        // Parse cookies manually or use a library if available. 
-        // Next.js Request object has cookies() ? 
-        // Using standard Request:
-        const cookies = Object.fromEntries(cookieHeader.split('; ').map(c => {
-            const [key, ...v] = c.split('=');
-            return [key, v.join('=')];
-        }));
-        const token = cookies['session_token'];
+export async function getCurrentUser() {
+    try {
+        const cookieStore = await cookies();
+        const tokenToken = cookieStore.get('session_token');
+        const token = tokenToken?.value;
+
+        // console.log("[AuthDebug] Checking session token:", { found: !!token, value: token ? token.substring(0, 10) + '...' : 'none' });
 
         if (!token) return null;
 
-        return await verifySessionToken(token);
+        const payload = await verifySessionToken(token);
+        if (!payload) {
+            console.error("[AuthDebug] Token verification failed for:", token.substring(0, 10) + '...');
+        }
+        return payload;
     } catch (e) {
+        console.error("[AuthDebug] getCurrentUser Error:", e);
         return null;
     }
 }

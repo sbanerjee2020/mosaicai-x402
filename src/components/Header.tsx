@@ -130,7 +130,13 @@ export default function Header({ showLogo = true, className = "" }: { showNav?: 
                             >
                                 <div className="flex flex-col items-end leading-none mr-1">
                                     <span className="text-xs font-bold text-zinc-900 dark:text-white">
-                                        {user?.firstName ? user.firstName : (address ? `${address.slice(0, 4)}...${address.slice(-4)}` : "User")}
+                                        {user?.firstName 
+                                            ? user.firstName 
+                                            : (user?.email 
+                                                ? user.email.split('@')[0] 
+                                                : (address ? `${address.slice(0, 4)}...${address.slice(-4)}` : "User")
+                                            )
+                                        }
                                     </span>
                                 </div>
                                 {user?.firstName ? (

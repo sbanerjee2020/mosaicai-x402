@@ -218,7 +218,7 @@ export async function getUser(identifier: string): Promise<UserRecord | null> {
         try {
             // Need to select password explicitly if we want to verify it
             // Mongoose: +password to select excluded field
-            let user = await User.findOne(query).select('+password');
+            let user = await User.findOne(query).select('+passwordHash');
 
             // If fetching by wallet and not found, create (legacy behavior for credits)
             // ONLY create if looking up by Wallet Address, NOT by ID or Email
@@ -233,7 +233,7 @@ export async function getUser(identifier: string): Promise<UserRecord | null> {
                 email: user.email,
                 firstName: user.firstName,
                 lastName: user.lastName,
-                password: user.password,
+                password: user.passwordHash,
                 credits: user.credits,
                 plan: user.plan,
                 transactions: user.transactions || [],
@@ -285,7 +285,7 @@ export async function updateUser(identifier: string, data: Partial<UserRecord>):
             if (data.firstName !== undefined) user.firstName = data.firstName;
             if (data.lastName !== undefined) user.lastName = data.lastName;
             if (data.email !== undefined) user.email = data.email;
-            if (data.password !== undefined) user.password = data.password;
+            if (data.password !== undefined) user.passwordHash = data.password;
             if (data.walletAddress !== undefined) user.walletAddress = data.walletAddress.toLowerCase();
             if (data.onboardingCompleted !== undefined) user.onboardingCompleted = data.onboardingCompleted;
 
@@ -328,11 +328,15 @@ export async function updateUser(identifier: string, data: Partial<UserRecord>):
     return null;
 }
 
-export async function updateUserCredits(walletAddress: string, amount: number, plan?: string, paymentId?: string): Promise<UserRecord> {
+export async function updateUserCredits(identifier: string, amount: number, plan?: string, paymentId?: string): Promise<UserRecord | null> {
     const conn = await dbConnect();
     const isRecharge = amount > 0;
     const type = isRecharge ? 'recharge' : 'spend';
     const description = isRecharge ? (paymentId ? `Credit Purchase` : `System Top-up`) : `Service Usage`;
+    const isEmail = identifier.includes('@');
+    const isMongoId = identifier.length === 24 && /^[0-9a-fA-F]+$/.test(identifier);
+
+    const query = isMongoId ? { _id: identifier } : (isEmail ? { email: identifier } : { walletAddress: identifier.toLowerCase() });
 
     const newTransaction = {
         type,
@@ -346,14 +350,19 @@ export async function updateUserCredits(walletAddress: string, amount: number, p
         try {
             // Check if payment was already processed
             if (paymentId) {
+                // Determine user to check processed payments
                 const existingUser = await User.findOne({
-                    walletAddress: walletAddress.toLowerCase(),
+                    ...query,
                     processedPayments: paymentId
                 });
                 if (existingUser) {
-                    console.log(`Payment ${paymentId} already processed for ${walletAddress}. Skipping.`);
+                    console.log(`Payment ${paymentId} already processed for ${identifier}. Skipping.`);
                     return {
+                        _id: existingUser._id.toString(),
                         walletAddress: existingUser.walletAddress,
+                        email: existingUser.email,
+                        firstName: existingUser.firstName,
+                        lastName: existingUser.lastName,
                         credits: existingUser.credits,
                         plan: existingUser.plan,
                         transactions: existingUser.transactions || [],
@@ -370,13 +379,18 @@ export async function updateUserCredits(walletAddress: string, amount: number, p
             if (plan) update.$set = { plan };
             if (paymentId) update.$addToSet = { processedPayments: paymentId };
 
+            // Find and Update
             const user = await User.findOneAndUpdate(
-                { walletAddress: walletAddress.toLowerCase() },
+                query,
                 update,
-                { new: true, upsert: true }
+                { new: true, upsert: true } // upsert might be risky if we don't know what identifier is, but kept for legacy compat
             );
             return {
+                _id: user._id.toString(),
                 walletAddress: user.walletAddress,
+                email: user.email,
+                firstName: user.firstName,
+                lastName: user.lastName,
                 credits: user.credits,
                 plan: user.plan,
                 transactions: user.transactions || []
@@ -386,7 +400,11 @@ export async function updateUserCredits(walletAddress: string, amount: number, p
 
     // FS Fallback (Minimal implementation for FS)
     const users = await readJson(USERS_FILE);
-    const idx = users.findIndex((u: any) => u.walletAddress?.toLowerCase() === walletAddress.toLowerCase());
+    const idx = users.findIndex((u: any) =>
+        (isMongoId && u._id === identifier) ||
+        (!isMongoId && isEmail && u.email === identifier) ||
+        (!isMongoId && !isEmail && u.walletAddress?.toLowerCase() === identifier.toLowerCase())
+    );
 
     let user;
     if (idx >= 0) {
@@ -407,8 +425,11 @@ export async function updateUserCredits(walletAddress: string, amount: number, p
 
         user = users[idx];
     } else {
+        // Create new if strictly sending wallet/email? 
+        // For simpler logic, we just push a basic record
         user = {
-            walletAddress: walletAddress.toLowerCase(),
+            walletAddress: !isEmail && !isMongoId ? identifier.toLowerCase() : undefined,
+            email: isEmail ? identifier : undefined,
             credits: 2 + amount,
             plan: plan || 'starter',
             processedPayments: paymentId ? [paymentId] : [],

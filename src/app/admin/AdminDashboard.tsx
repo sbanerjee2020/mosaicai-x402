@@ -17,8 +17,8 @@ export default function AdminDashboard({ initialData }: { initialData: UserStats
     const totalActivities = initialData.reduce((acc, user) => acc + (user.activityCount || 0), 0);
 
     const filteredUsers = initialData.filter(u => 
-        u.walletAddress.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        u.plan.toLowerCase().includes(searchTerm.toLowerCase())
+        (u.walletAddress || "").toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (u.plan || "").toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     return (
@@ -83,8 +83,8 @@ export default function AdminDashboard({ initialData }: { initialData: UserStats
                                     </td>
                                 </tr>
                             ) : (
-                                filteredUsers.map((user) => (
-                                    <tr key={user.walletAddress} className="hover:bg-white/5 transition-colors group">
+                                filteredUsers.map((user, i) => (
+                                    <tr key={user.walletAddress || i} className="hover:bg-white/5 transition-colors group">
                                         <td className="p-4 font-mono text-sm text-zinc-300">
                                             {user.walletAddress}
                                         </td>

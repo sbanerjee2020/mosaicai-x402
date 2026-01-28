@@ -32,6 +32,7 @@ export async function POST(req: Request) {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
+            path: '/',
             maxAge: 60 * 60 * 24 * 7 // 7 days
         });
 
@@ -44,7 +45,8 @@ export async function POST(req: Request) {
                 firstName: user.firstName,
                 lastName: user.lastName,
                 email: user.email,
-                onboardingCompleted: user.onboardingCompleted
+                onboardingCompleted: user.onboardingCompleted,
+                hasPassword: !!user.password
             }
         });
 
