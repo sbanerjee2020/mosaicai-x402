@@ -1,11 +1,17 @@
 
 import { NextResponse } from 'next/server';
 import { User } from '@/lib/mongodb';
+import { getAdminUser } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+    const admin = await getAdminUser();
+    if (!admin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     try {
         await dbConnect();
 

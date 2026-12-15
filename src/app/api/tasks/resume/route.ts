@@ -4,9 +4,15 @@ import { getRecord, saveRecord } from "@/lib/db";
 import { downloadFileFromGCS } from "@/lib/storage";
 import { processInBackground } from "../../upload/route";
 import { AgentType } from "@/types/property";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
     try {
+        const sessionUser: any = await getCurrentUser();
+        if (!sessionUser) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         const { taskId, paymentId } = await req.json();
 
         if (!taskId) {
@@ -16,6 +22,13 @@ export async function POST(req: NextRequest) {
         const task = await getRecord(taskId);
         if (!task) {
             return NextResponse.json({ error: "Task not found" }, { status: 404 });
+        }
+
+        // Only the task owner may resume it
+        const isOwner = (task as any).userId === sessionUser.userId ||
+            (!!sessionUser.walletAddress && (task as any).ownerAddress?.toLowerCase() === String(sessionUser.walletAddress).toLowerCase());
+        if (!isOwner) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
 
         // If already processing or complete, just return
