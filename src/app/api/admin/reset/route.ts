@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { clearRecords, getUser, updateUserCredits } from "@/lib/db";
 import { headers } from "next/headers";
+import { getAdminUser } from '@/lib/auth';
 
 export async function POST() {
+    const admin = await getAdminUser();
+    if (!admin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     try {
         const headersList = await headers();
         const address = headersList.get("x-wallet-address");

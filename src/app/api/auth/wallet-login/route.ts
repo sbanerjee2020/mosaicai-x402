@@ -3,13 +3,19 @@ import { NextResponse } from 'next/server';
 import { createSessionToken } from '@/lib/auth';
 import { getUser } from '@/lib/db';
 import { cookies } from 'next/headers';
+import { isWalletAddress, verifyWalletSignature } from '@/lib/walletNonce';
 
 export async function POST(req: Request) {
     try {
-        const { walletAddress } = await req.json();
+        const { walletAddress, nonce, signature } = await req.json();
 
-        if (!walletAddress) {
+        if (!isWalletAddress(walletAddress)) {
             return NextResponse.json({ error: 'Wallet address required' }, { status: 400 });
+        }
+
+        // Proof of wallet ownership: signature over the single-use challenge from /api/auth/wallet-nonce
+        if (!(await verifyWalletSignature(walletAddress, nonce, signature))) {
+            return NextResponse.json({ error: 'Invalid or expired wallet signature' }, { status: 401 });
         }
 
         // 1. Get or Create User via unified getUser (handles creation for wallets)

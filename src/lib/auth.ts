@@ -1,8 +1,15 @@
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 
-const SECRET_KEY = process.env.JWT_SECRET || 'fallback-secret-key-change-me';
-const key = new TextEncoder().encode(SECRET_KEY);
+// JWT signing key. No fallback: a missing JWT_SECRET must fail loudly instead of
+// silently signing sessions with a value that is public in the source code.
+function getKey(): Uint8Array {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error('JWT_SECRET is not set');
+    }
+    return new TextEncoder().encode(secret);
+}
 
 export async function hashPassword(password: string): Promise<string> {
     return await bcrypt.hash(password, 10);
@@ -17,12 +24,12 @@ export async function createSessionToken(payload: any) {
         .setProtectedHeader({ alg: 'HS256' })
         .setIssuedAt()
         .setExpirationTime('7d')
-        .sign(key);
+        .sign(getKey());
 }
 
 export async function verifySessionToken(token: string) {
     try {
-        const { payload } = await jwtVerify(token, key);
+        const { payload } = await jwtVerify(token, getKey());
         return payload;
     } catch (e) {
         return null;
@@ -50,4 +57,17 @@ export async function getCurrentUser() {
         console.error("[AuthDebug] getCurrentUser Error:", e);
         return null;
     }
+}
+
+// Admin access: this app has no admin role, so admins are the session emails listed in
+// ADMIN_EMAILS (comma-separated). If ADMIN_EMAILS is unset, nobody is an admin.
+export async function getAdminUser(): Promise<any | null> {
+    const user: any = await getCurrentUser();
+    const email = typeof user?.email === 'string' ? user.email.toLowerCase() : null;
+    if (!email) return null;
+    const admins = (process.env.ADMIN_EMAILS || '')
+        .split(',')
+        .map(e => e.trim().toLowerCase())
+        .filter(Boolean);
+    return admins.includes(email) ? user : null;
 }

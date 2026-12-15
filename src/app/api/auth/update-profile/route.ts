@@ -3,11 +3,12 @@ import { NextResponse } from 'next/server';
 import { verifySessionToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { getUser, updateUser, deleteUser, UserRecord } from '@/lib/db';
+import { verifyWalletSignature } from '@/lib/walletNonce';
 
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const { firstName, lastName, email, walletAddress } = body;
+        const { firstName, lastName, email, walletAddress, walletNonce, walletSignature } = body;
 
         let user: UserRecord | null = null;
         let identifier: string | undefined;
@@ -25,11 +26,8 @@ export async function POST(req: Request) {
             }
         }
 
-        // 2. If no session, but walletAddress provided (e.g. initial connection flow)
-        if (!user && walletAddress) {
-            identifier = (walletAddress as string).toLowerCase();
-            user = await getUser(identifier);
-        }
+        // A session is required. A wallet address in the body is not proof of ownership;
+        // wallet users get a session from the signed /api/auth/wallet-login flow.
 
         if (!user || !identifier) {
             // Need to create? getUser creates if by wallet.
@@ -139,6 +137,11 @@ export async function POST(req: Request) {
 
         // Handle Wallet Linking
         if (walletAddress && walletAddress.toLowerCase() !== user.walletAddress?.toLowerCase()) {
+            // Linking (and merging) a different wallet requires proof of ownership of that wallet:
+            // a signature over a challenge from /api/auth/wallet-nonce.
+            if (!(await verifyWalletSignature(walletAddress, walletNonce, walletSignature))) {
+                return NextResponse.json({ error: 'Linking a wallet requires a valid wallet signature' }, { status: 403 });
+            }
             const walletUser = await getUser(walletAddress);
 
             if (walletUser) {

@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUser, updateUserCredits } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
     try {
-        const { searchParams } = new URL(req.url);
-        const walletAddress = searchParams.get("walletAddress");
-
-        if (!walletAddress) {
-            return NextResponse.json({ error: "Wallet address required" }, { status: 400 });
+        // Only the logged-in user's own credits; the walletAddress query parameter is ignored.
+        const sessionUser: any = await getCurrentUser();
+        if (!sessionUser?.userId) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const user = await getUser(walletAddress);
+        const user = await getUser(String(sessionUser.userId));
 
         if (!user) {
             return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -35,11 +35,21 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
     try {
-        const { walletAddress, amount, plan, paymentId } = await req.json();
+        const sessionUser: any = await getCurrentUser();
+        if (!sessionUser?.userId) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
 
-        if (!walletAddress || amount === undefined) {
+        const { amount, plan, paymentId } = await req.json();
+
+        if (amount === undefined) {
             return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
         }
+
+        // Credits always go to the logged-in user, never to an address from the request body.
+        // TODO(security): the amount is still trusted from the client. Verify paymentId with the
+        // payment provider (Stripe / x402 settlement) server-side before granting credits.
+        const walletAddress = String(sessionUser.userId);
 
         console.log(`Updating credits for ${walletAddress}: +${amount}${paymentId ? ` (Payment: ${paymentId})` : ""}`);
 

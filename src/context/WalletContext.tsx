@@ -159,9 +159,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
                 
                 // --- Perform Backend Login for Session ---
                 try {
-                    const res = await fetch('/api/auth/wallet-login', {
+                    // Prove wallet ownership: sign a single-use server challenge (EIP-191 personal_sign)
+                    const nonceRes = await fetch('/api/auth/wallet-nonce', {
                         method: 'POST',
                         body: JSON.stringify({ walletAddress: accounts[0].address }),
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    if (!nonceRes.ok) throw new Error("Failed to get wallet login challenge");
+                    const { nonce, message } = await nonceRes.json();
+                    const signature = await accounts[0].signMessage(message);
+
+                    const res = await fetch('/api/auth/wallet-login', {
+                        method: 'POST',
+                        body: JSON.stringify({ walletAddress: accounts[0].address, nonce, signature }),
                         headers: { 'Content-Type': 'application/json' }
                     });
                     if (res.ok) {
@@ -293,9 +303,23 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
 
     const updateProfile = async (data: Partial<UserProfile>) => {
+        // Linking a wallet that is not yet on this account needs a signature proving ownership
+        let walletProof: { walletNonce?: string; walletSignature?: string } = {};
+        if (address && address.toLowerCase() !== (user as any)?.walletAddress?.toLowerCase() && window.ethereum) {
+            const nonceRes = await fetch('/api/auth/wallet-nonce', {
+                method: 'POST',
+                body: JSON.stringify({ walletAddress: address }),
+                headers: { 'Content-Type': 'application/json' }
+            });
+            if (!nonceRes.ok) throw new Error('Failed to get wallet challenge');
+            const { nonce, message } = await nonceRes.json();
+            const signer = await new BrowserProvider(window.ethereum as Eip1193Provider).getSigner(address);
+            walletProof = { walletNonce: nonce, walletSignature: await signer.signMessage(message) };
+        }
+
         const res = await fetch('/api/auth/update-profile', {
              method: 'POST',
-             body: JSON.stringify({ ...data, walletAddress: address }), // Send walletAddress just in case
+             body: JSON.stringify({ ...data, walletAddress: address, ...walletProof }),
         });
         const respData = await res.json();
         if (!res.ok) throw new Error(respData.error);
